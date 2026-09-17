@@ -1,0 +1,33 @@
+﻿PROJECT
+Wargrounds Battle Royale
+
+ENGINE
+Unreal Engine 5.7
+
+LANGUAGES
+C++
+C# (Unreal Build.cs / Target.cs)
+Blueprints (selected generated stubs only; not counted in LOC)
+
+GITHUB
+Private repository: https://github.com/parthkalla/Wargrounds-BattleRoyale
+Owner: parthkalla (Parth Kalla)
+Visibility: PRIVATE
+
+COMMITS
+19 (verified via git rev-list --count HEAD)
+
+PULL REQUESTS
+9 (verified via gh pr list --state all)
+
+CONTRIBUTORS
+19	Parth Kalla
+
+DEVELOPMENT HISTORY
+Original Git history available: NO
+Git history reconstructed: YES
+Public GitHub history: NO (private repository)
+This repository was newly organized under the Parth Kalla GitHub account for source-review packaging.
+
+RIGHTS
+Plugin metadata attributes first-party modules to Asrock Studios / AsRock Studios / Parth. Confirm commercial rights before acquisition closes.

@@ -1,0 +1,35 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "MTPS Combat",
+  "Description": "Modular, component-based match, scoring, and win-condition backend (mobile-friendly).",
+  "Category": "Gameplay",
+  "CreatedBy": "Parth",
+  "CanContainContent": false,
+  "IsBetaVersion": true,
+  "Installed": false,
+  "EnabledByDefault": true,
+  "EngineVersion": "5.7.0",
+  "Modules": [
+    {
+      "Name": "MTPSCombat",
+      "Type": "Runtime",
+      "LoadingPhase": "Default",
+      "PlatformAllowList": [
+        "Win64",
+        "Linux",
+        "Mac",
+        "Android",
+        "IOS"
+      ]
+    }
+  ],
+  "Plugins": [
+    {
+      "Name": "ModularTPSFramework",
+      "Enabled": true
+    }
+  ]
+}
+

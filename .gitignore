@@ -1,0 +1,62 @@
+# Unreal Engine
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/
+*.VC.db
+*.opensdf
+*.opendb
+*.sdf
+*.sln
+*.suo
+*.xcodeproj
+*.xcworkspace
+.vs/
+.idea/
+*.user
+*.userprefs
+
+# Compiled / packages
+*.pdb
+*.exe
+*.dll
+*.lib
+*.exp
+*.obj
+*.o
+*.a
+*.so
+*.dylib
+*.ipa
+*.apk
+*.aab
+
+# Local / secrets
+.env
+.env.*
+*.pem
+*.p12
+*.pfx
+*.key
+Secrets/
+Config/Secrets.ini
+**/ClientSecret*
+**/*Credentials*
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Logs / caches
+*.log
+**/ue_generate_*.txt
+**/fix_als_pc_*.txt
+
+# Third-party binary SDKs (must be obtained separately)
+**/ThirdParty/EOSSDK/**
+**/ThirdParty/EOS/**
+
+# Marketplace / non-redistributable content intentionally excluded from this package
+# (see Docs/ThirdParty.md)

@@ -1,0 +1,54 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0",
+	"FriendlyName": "Extreme Multiplayer Lobby",
+	"Description": "Extreme Multiplayer Lobby lets you create a multiplayer lobby system for your game with ease. REQUIRED PLUGINS: OnlineSubsystem, OnlineSubsystemUtils (both included with Unreal Engine). OPTIONAL: EOSKit/OnlineSubsystemEOSKit for EOS support, OnlineSubsystemSteam/SteamIntegrationKit for Steam support.",
+	"Category": "AsRock Studios",
+	"CreatedBy": "AsRock Studios",
+	"CreatedByURL": "https://asrockstudios.in/",
+	"DocsURL": "https://eml.asrockstudios.in/",
+	"MarketplaceURL": "https://www.fab.com/listings/f9ff36a1-3dbe-4ee3-a97f-49bd20f7f8c2",
+	"SupportURL": "https://discord.gg/c5jGEk2mxA",
+	"EngineVersion": "5.7.0",
+	"CanContainContent": true,
+	"Installed": true,
+	"Modules": [
+		{
+			"Name": "ExtremeMultiplayerLobby",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"PlatformAllowList": [
+				"Win64",
+				"Mac",
+				"IOS",
+				"Android"
+			]
+		},
+		{
+			"Name": "EMLEditor",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "OnlineSubsystem",
+			"Enabled": true
+		},
+		{
+			"Name": "OnlineSubsystemUtils",
+			"Enabled": true
+		},
+		{
+			"Name": "OnlineSubsystemSteam",
+			"Enabled": false,
+			"Optional": true
+		},
+		{
+			"Name": "SteamSockets",
+			"Enabled": false,
+			"Optional": true
+		}
+	]
+}

@@ -1,0 +1,237 @@
+================================================================================
+  BattleRoyaleFramework Plugin — Current Inventory
+  Location: Plugins/BattleRoyaleFramework
+  Content:  Plugins/BattleRoyaleFramework/Content  →  /BattleRoyaleFramework/
+  Engine: UE 5.7 | Status: Compiles | Multiplayer (replicated) C++ framework
+================================================================================
+
+--------------------------------------------------------------------------------
+0) PLUGIN CONTENT (Blueprints / Data — generate via Editor script)
+--------------------------------------------------------------------------------
+Disk:   Plugins/BattleRoyaleFramework/Content/
+Editor: /BattleRoyaleFramework/
+
+Generator:
+  Content/Editor/Generate_BR_Blueprints.py
+  Content/HOW_TO_GENERATE_BLUEPRINTS.txt
+
+Planned / generated folders:
+  Blueprints/Game, Character, Actors, Vehicles, UI
+  Data/MatchRules, Weapons, Loot, Powers, Animations, Zones
+  Maps/
+
+Zone CSV sources (import as DataTables in Editor):
+  Content/Data/Zones/DT_OuterZonePhases.csv
+  Content/Data/Zones/DT_InnerZonePhases.csv
+
+NOTE: .uasset Blueprints are created by running the Python script inside Unreal.
+      They are NOT hand-written text files.
+
+--------------------------------------------------------------------------------
+1) PLUGIN / MODULE
+--------------------------------------------------------------------------------
+- BattleRoyaleFramework.uplugin
+- BattleRoyaleFramework.Build.cs
+- FBattleRoyaleFrameworkModule (startup/shutdown)
+- Enabled in Wargrounds.uproject
+
+--------------------------------------------------------------------------------
+2) ENUMS & SHARED TYPES
+--------------------------------------------------------------------------------
+Enums (Shared/BR_Enums.h):
+- EBR_TeamSize          → Solo (1), Trio (3), Squad (5)
+- EBR_GameModeType      → Classic, Powers, WarGrounds
+- EBR_MatchPhase        → None, Lobby, PreMatch, Plane, Drop, InMatch, PostMatch
+- EBR_WeaponSlot        → Primary1, Primary2, Pistol, Melee, None
+- EBR_VehicleType       → None, Car, Boat, Tank, Helicopter, FighterJet
+- EBR_PowerType         → None, Dash, ShieldBurst, HealAura
+- EBR_AnimationType     → Idle, Walk, Run, Sprint, Jump, Fall, Land, Hit, Knockdown,
+                          Revive, Death, Weapon_Fire/Reload, Vehicle Enter/Exit
+- EBR_FireMode          → Hitscan, Projectile
+- EBR_LootType          → Weapon, Ammo, Armor, Consumable, Power
+
+Structs (Shared/BR_Types.h):
+- FBR_KillEvent
+- FBR_TeamRosterEntry
+- FBR_OuterZonePhaseRow (DataTable row)
+- FBR_InnerZonePhaseRow (DataTable row)
+- FBR_AnimationEntry
+
+--------------------------------------------------------------------------------
+3) CORE
+--------------------------------------------------------------------------------
+- UBR_ComponentBase
+  → IsServer, IsLocallyControlled, owner helpers
+  → Replicated by default (base for all BR components)
+
+--------------------------------------------------------------------------------
+4) GAME FRAMEWORK CLASSES
+--------------------------------------------------------------------------------
+- ABR_GameMode
+  → Match rules, elimination, win check, loot/vehicle spawn triggers
+  → Late-join cutoff after Plane phase
+- ABR_GameState
+  → MatchFlow, MatchTimer, TeamManager, ZoneManager components
+  → AlivePlayerCount, TeamSize, GameModeType (replicated)
+  → MulticastKillFeed
+- ABR_PlayerState
+  → TeamId, KillCount, Placement, Eliminated, Spectating, HasLanded, EquippedPower
+- ABR_PlayerController
+  → Fire, Reload, Power, JumpFromPlane, Interact input
+- ABR_Character
+  → Composed: Damage, Weapon, Ammo, Fire, Inventory, Skydive, Spectator, Power
+- ABR_HUD
+  → Blueprint shell + OnMatchHudRefresh event
+
+--------------------------------------------------------------------------------
+5) MATCH FLOW / TEAMS / TIMERS
+--------------------------------------------------------------------------------
+- UBR_MatchFlowComponent
+  → Phase machine: Lobby → PreMatch → Plane → Drop → InMatch → PostMatch
+  → Spawns aeroplane, seats players, force jump, starts zones after delay
+- UBR_MatchTimerComponent
+  → Lobby + Match timers via replicated absolute end times
+- UBR_TeamManagerComponent
+  → Auto-team assign (Solo / Trio / Squad5), GetTeammates, GetAliveTeamCount
+- UDA_BR_MatchRules (DataAsset)
+  → LobbyWaitTime, PreMatch, Plane, DropGrace, ZoneStartDelay, MatchDuration,
+    PostMatchDuration, TeamSize, GameModeType, Min/Max players, AutoStartWhenFull
+
+--------------------------------------------------------------------------------
+6) AEROPLANE / SKYDIVE
+--------------------------------------------------------------------------------
+- ABR_Aeroplane
+  → Replicated flight path/progress, seat players, RequestJump (Server RPC), ForceJumpAll
+- UBR_SkydiveComponent
+  → Begin/End skydive, gravity scale, landing marks PlayerState.bHasLanded
+
+--------------------------------------------------------------------------------
+7) COMBAT / WEAPONS / LOOT
+--------------------------------------------------------------------------------
+Components:
+- UBR_WeaponComponent   → Equip slots, Start/StopFire, Reload (Server RPCs)
+- UBR_FireComponent     → Hitscan fire, ammo consume, damage apply, Multicast FX
+- UBR_AmmoComponent     → Replicated magazine ammo per slot
+- UBR_DamageReceiverComponent
+  → Health/Shield, Knock (DBNO), Revive, Death, OnEliminated
+- UBR_InventoryComponent
+  → Server pickup RPC → equip weapon / grant power
+
+Actors:
+- ALootPickup           → Replicated loot actor, TryClaim (server validated)
+- ABR_LootSpawnZone     → Weighted spawn from loot table into zone box
+
+Data Assets:
+- UDA_BR_WeaponStats    → Damage, RPM, mag, reload, range, spread, fire mode, slot
+- UDA_BR_LootItem       → LootId, type, weight, weapon stats, power type, pickup class
+
+--------------------------------------------------------------------------------
+8) POWERS MODE
+--------------------------------------------------------------------------------
+- UBR_PowerComponent
+  → GrantPower, ActivatePower (Server RPC)
+  → Dash, ShieldBurst, HealAura + replicated cooldown
+- UDA_BR_Power          → Power type, cooldown, magnitude, display name
+
+--------------------------------------------------------------------------------
+9) VEHICLES (WarGrounds)
+--------------------------------------------------------------------------------
+- ABR_VehicleBase
+  → Enter/Exit (Server RPC), health, seats, movement, turret rotation
+- ABR_Vehicle_Tank
+- ABR_Vehicle_Helicopter
+- ABR_Vehicle_FighterJet
+- ABR_VehicleSpawner
+  → Spawns vehicle; can restrict to WarGrounds mode only
+
+NOTE: Separate ABR_Vehicle_Ground (Car/Boat) class name is covered by VehicleBase
+      with VehicleType Car/Boat. Dedicated ground subclass not separate file.
+
+--------------------------------------------------------------------------------
+10) ZONES
+--------------------------------------------------------------------------------
+- UBR_ZoneManagerComponent
+  → Phased outer safe zone from DataTable
+  → Replicated center/radius/DPS
+  → Outside-zone damage applied on server
+
+--------------------------------------------------------------------------------
+11) SPECTATOR
+--------------------------------------------------------------------------------
+- UBR_SpectatorComponent
+  → EnterSpectatorMode, CycleTarget (alive players), replicated bIsSpectating
+
+--------------------------------------------------------------------------------
+12) ANIMATION
+--------------------------------------------------------------------------------
+- UBR_AnimInstance          → Play montage/sequence from FBR_AnimationEntry
+- UBR_AnimationComponent    → PlayAnimation by EBR_AnimationType (Server RPC)
+- UDA_BR_CharacterAnims     → Idle/Walk/Run/Death/Knockdown entries
+
+--------------------------------------------------------------------------------
+13) INTERFACES (Blueprintable)
+--------------------------------------------------------------------------------
+- IBRI_Damageable
+- IBRI_Interactable
+- IBRI_TeamMember
+- IBRI_VehicleUser
+- IBRI_MatchEvents
+
+--------------------------------------------------------------------------------
+14) BLUEPRINT FUNCTION LIBRARIES
+--------------------------------------------------------------------------------
+- UBR_GameplayLibrary
+  → GetBRGameState, GetMatchPhase, GetAlivePlayerCount, IsFriendlyFireDisabled,
+    ApplyDamageToActor
+- UBR_TeamLibrary
+  → GetRosterSize, GetAliveTeamCount, GetTeammates
+- UBR_UILibrary
+  → FormatTimer, FormatPlacement
+
+--------------------------------------------------------------------------------
+15) ONLINE / LOBBY HANDOFF
+--------------------------------------------------------------------------------
+- UBR_MatchTravelSubsystem
+  → TravelToBattleRoyaleMap(path)
+  → SetPendingMode (GameModeType + TeamSize)
+
+--------------------------------------------------------------------------------
+16) CONTENT FILES (project Content, not plugin binaries)
+--------------------------------------------------------------------------------
+- Content/BattleRoyale/BR_ContentSetup.md
+- Content/BattleRoyale/Data/BR_ContentSetup.txt
+- Content/BattleRoyale/Data/DT_OuterZonePhases.csv
+- Content/BattleRoyale/Data/DT_InnerZonePhases.csv
+
+--------------------------------------------------------------------------------
+17) WHAT IS NOT IN PLUGIN YET (content / polish still needed in Editor)
+--------------------------------------------------------------------------------
+- Blueprint children (BP_BR_GameMode, BP_BR_Character, etc.) — must create in Editor
+- Full UMG widgets (HUD / minimap / inventory screens)
+- Dedicated ABR_WeaponBase actor mesh class (stats+component driven instead)
+- Full projectile weapon path (enum exists; hitscan is implemented)
+- Care package actor, cheat manager stubs (planned extras not fully shipped as named classes)
+- AI bots, anti-cheat, cosmetics pipeline
+- Actual BR map + placed loot/vehicle volumes in a playable level
+
+--------------------------------------------------------------------------------
+18) QUICK FEATURE MATRIX
+--------------------------------------------------------------------------------
+[x] Solo / Trio / Squad(5) auto teams
+[x] Classic / Powers / WarGrounds mode enums + wiring
+[x] Editable lobby + match timers (MatchRules DataAsset)
+[x] Replicated match phases + aeroplane drop
+[x] Weapons fire/reload/ammo/damage (server authoritative)
+[x] Loot pickup + spawn zones
+[x] Tank / Helicopter / Fighter Jet + spawner
+[x] Powers (Dash / ShieldBurst / HealAura)
+[x] Safe zone shrink + outside DPS
+[x] Spectator after death
+[x] Kill feed multicast
+[x] Blueprint libraries + interfaces
+[x] Lobby travel subsystem
+[ ] Editor Blueprints / UMG / playable map content
+
+================================================================================
+END OF INVENTORY
+================================================================================

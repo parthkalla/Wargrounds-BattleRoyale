@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2023 Betide Studio. All Rights Reserved.
+// Copyright (c) 2026 Asrock Studios. All Rights Reserved.
 
 #pragma once
 
@@ -32,4 +32,6 @@ private:
 	FEOK_LobbyId Var_LobbyId;
 	FEOK_ProductUserId Var_ProductUserId;
 	FEOK_ProductUserId Var_TargetUserId;
+	// Store the converted LobbyId ANSI string to keep it alive during async operation
+	TArray<ANSICHAR> LobbyIdAnsiStorage;
 };

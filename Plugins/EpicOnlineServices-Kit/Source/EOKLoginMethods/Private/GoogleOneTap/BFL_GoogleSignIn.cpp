@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2025 Asrock Studios. All Rights Reserved.
+// Copyright (c) 2026 Asrock Studios. All Rights Reserved.
 
 #include "GoogleOneTap/BFL_GoogleSignIn.h"
 

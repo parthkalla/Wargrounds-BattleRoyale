@@ -1,4 +1,7 @@
-﻿using UnrealBuildTool;
+// Copyright © 2026 Asrock Studios.
+// All rights reserved.
+
+using UnrealBuildTool;
 
 public class EOKEditor : ModuleRules
 {
@@ -7,6 +10,8 @@ public class EOKEditor : ModuleRules
         PCHUsage = ModuleRules.PCHUsageMode.UseExplicitOrSharedPCHs;
         
         PublicDefinitions.Add("EOKEditor_API=DLLEXPORT");
+        PublicDefinitions.Add($"ENGINE_MAJOR_VERSION={Target.Version.MajorVersion}");
+        PublicDefinitions.Add($"ENGINE_MINOR_VERSION={Target.Version.MinorVersion}");
 
         PublicDependencyModuleNames.AddRange(
             new string[]
@@ -22,6 +27,7 @@ public class EOKEditor : ModuleRules
                 "Engine",
                 "Slate",
                 "SlateCore",
+                "InputCore",
                 "EditorStyle",
                 "UnrealEd",
                 "LevelEditor",

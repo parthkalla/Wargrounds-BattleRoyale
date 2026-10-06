@@ -8,6 +8,7 @@
 #include "Modules/ModuleManager.h"
 #include "CoreGlobals.h"
 #include "EOSShared.h"
+#include "EOKLicenseManager.h"
 
 #include COMPILED_PLATFORM_HEADER(EOSSDKManager.h)
 
@@ -22,6 +23,12 @@ void FEOKSharedModule::StartupModule()
 	{
 		// No need to do anything when running in commandlet mode. We won't register the EOSSDKManager, EOS will not be initialized, no platforms will be created, etc.
 		UE_LOG(LogEOKSDK, Log, TEXT("IsRunningCommandlet=true, skipping EOSSDK initialization."))
+		return;
+	}
+
+	if (!FEOKLicenseManager::Get().EnsureLicensed())
+	{
+		UE_LOG(LogEOKSDK, Warning, TEXT("Epic Online Services-Kit is locked: %s"), *FEOKLicenseManager::Get().GetStatusText().ToString());
 		return;
 	}
 

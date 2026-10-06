@@ -10,6 +10,8 @@ public class DiscordGame : ModuleRules
 		bUseUnity = false;
 		
 		PublicDefinitions.Add("DISCORDGAME_API=DLLEXPORT");
+		PublicDefinitions.Add($"ENGINE_MAJOR_VERSION={Target.Version.MajorVersion}");
+		PublicDefinitions.Add($"ENGINE_MINOR_VERSION={Target.Version.MinorVersion}");
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{

@@ -7,6 +7,7 @@
 
 class UDA_BR_MatchRules;
 class ABR_GameState;
+class ABR_BotController;
 
 UCLASS(Blueprintable)
 class BATTLEROYALEFRAMEWORK_API ABR_GameMode : public AGameModeBase
@@ -37,4 +38,14 @@ protected:
 	bool IsTeamMode() const;
 
 	ABR_GameState* GetBRGameState() const;
+
+	/** Keeps the lobby topped up with bots: MaxPlayers minus connected humans. */
+	void TickBots();
+	bool SpawnBot();
+	void RemoveBot(ABR_BotController* Bot);
+
+	FTimerHandle BotTimerHandle;
+	TArray<TWeakObjectPtr<ABR_BotController>> Bots;
+	TArray<FVector> BotSpawnPoints;
+	int32 BotSerial = 0;
 };

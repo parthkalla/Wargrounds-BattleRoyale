@@ -3,6 +3,7 @@
 
 #include "EOK_Login_AsyncFunction.h"
 
+#include "EOKLicenseManager.h"
 #include "EOKSettings.h"
 #include "Online.h"
 #include "Misc/CommandLine.h"
@@ -24,6 +25,21 @@ UEOK_Login_AsyncFunction* UEOK_Login_AsyncFunction::LoginUsingConnectInterface(T
 void UEOK_Login_AsyncFunction::Activate()
 {
 	Super::Activate();
+
+	FString LicenseError;
+	if (!FEOKLicenseManager::Get().EnsureLicensed(&LicenseError))
+	{
+		UE_LOG(LogEOK, Error, TEXT("LoginUsingConnectInterface: %s"), *LicenseError);
+		OnFail.Broadcast(FEOK_ProductUserId(), LicenseError);
+		SetReadyToDestroy();
+#if ENGINE_MAJOR_VERSION == 5
+		MarkAsGarbage();
+#else
+		MarkPendingKill();
+#endif
+		return;
+	}
+
 	if(const IOnlineSubsystem *SubsystemRef = IOnlineSubsystem::Get("EOK"))
 	{
 		if(const IOnlineIdentityPtr IdentityPointerRef = SubsystemRef->GetIdentityInterface())
@@ -33,7 +49,14 @@ void UEOK_Login_AsyncFunction::Activate()
 			FOnlineAccountCredentials AccountDetails;
 			AccountDetails.Id = DisplayName;
 			AccountDetails.Token = Token;
-			AccountDetails.Type = "noeas_+_" + UEnum::GetValueAsString(LoginMethod);
+			if (const UEnum* CredentialEnum = FindObject<UEnum>(nullptr, TEXT("/Script/OnlineSubsystemEOK.EEOK_EExternalCredentialType")))
+			{
+				AccountDetails.Type = "noeas_+_" + CredentialEnum->GetNameStringByValue(static_cast<int64>(LoginMethod));
+			}
+			else
+			{
+				AccountDetails.Type = "noeas_+_" + FString::FromInt(static_cast<int32>(LoginMethod));
+			}
 			UE_LOG(LogEOK, Log, TEXT("LoginUsingConnectInterface: Login Method: %s"), *AccountDetails.Type);
 			IdentityPointerRef->OnLoginCompleteDelegates->AddUObject(this,&UEOK_Login_AsyncFunction::LoginCallback);
 			IdentityPointerRef->Login(0,AccountDetails);

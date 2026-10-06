@@ -57,5 +57,11 @@ protected:
 	UFUNCTION()
 	void OnRep_Health();
 
+	/** Server, after a passenger was attached (and possibly possessed this vehicle). */
+	virtual void OnPassengerEntered(APawn* Passenger) {}
+	/** Server, after a passenger was detached and placed at GetExitLocation. */
+	virtual void OnPassengerExited(APawn* Passenger) {}
+	virtual FVector GetExitLocation(const APawn* Passenger) const { return GetActorLocation() + GetActorRightVector() * 150.f; }
+
 	FVector PendingMoveInput = FVector::ZeroVector;
 };

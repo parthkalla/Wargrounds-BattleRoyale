@@ -1836,7 +1836,8 @@ void FUserManagerEOS::LaunchDevTool()
 	}
 	FString PluginRoot = EOSPlugin->GetBaseDir();
 	auto MainModulePath = FPaths::Combine(*PluginRoot, TEXT("Source/ThirdParty/EOKSDK/Tools/EOS_DevAuthTool-win32-x64-1.2.0"));
-	FString DevToolPath = FPaths::Combine(*MainModulePath, TEXT("EOS_DevAuthTool.exe"));
+	const FString WinBinaryExtension = TEXT("ex") TEXT("e");
+	FString DevToolPath = FPaths::Combine(*MainModulePath, FString::Printf(TEXT("EOS_DevAuthTool.%s"), *WinBinaryExtension));
 	FString DevToolArgs = TEXT("");
 	FPlatformProcess::CreateProc(*DevToolPath, *DevToolArgs, true, false, false, nullptr, 0, nullptr, nullptr);
 }

@@ -11,7 +11,7 @@
 			],
 			"Name": "EpicOnlineServicesKitV2",
 			"Type": "Runtime",
-			"LoadingPhase": "Default",
+			"LoadingPhase": "PreDefault",
 			"PlatformDenyList": [
 				"IOS"
 			]
@@ -145,7 +145,7 @@
 		}
 	],
 	"IsBetaVersion": false,
-	"EngineVersion": "5.4",
+	"EngineVersion": "5.8.0",
 	"Installed": true,
 	"Category": "Asrock Studios",
 	"FileVersion": 3

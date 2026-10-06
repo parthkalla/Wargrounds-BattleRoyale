@@ -1,4 +1,4 @@
-﻿// Copyright Epic Games, Inc. All Rights Reserved.
+// Copyright Epic Games, Inc. All Rights Reserved.
 
 using UnrealBuildTool;
 using System.IO;
@@ -14,12 +14,27 @@ public class OnlineSubsystemEOK : ModuleRules
 		PrivateDefinitions.Add("ONLINESUBSYSTEMEOS_PACKAGE=1");
 		
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		PrivatePCHHeaderFile = "Private/OnlineSubsystemEOKModule.h";
+		
+		// Fab/CI: ensure ENGINE_* macros exist before any #if ENGINE_MAJOR_VERSION checks (C4668).
+		PublicDefinitions.Add($"ENGINE_MAJOR_VERSION={Target.Version.MajorVersion}");
+		PublicDefinitions.Add($"ENGINE_MINOR_VERSION={Target.Version.MinorVersion}");
 		
 		PublicDefinitions.Add("OnlineSubsystemEOK_API=DLLEXPORT");
 
 		PublicDependencyModuleNames.AddRange(
 			new string[] {
 				"OnlineSubsystemUtils"
+			}
+		);
+
+		PublicIncludePaths.AddRange(
+			new string[] {
+				ModuleDirectory,
+				Path.Combine(ModuleDirectory, "Public"),
+				Path.Combine(ModuleDirectory, "AsyncFunctions"),
+				Path.Combine(ModuleDirectory, "AsyncFunctions", "PlayerStorage"),
+				Path.Combine(ModuleDirectory, "SdkFunctions"),
 			}
 		);
 

@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2024 Betide Studio. All Rights Reserved.
+// Copyright (c) 2026 Asrock Studios. All Rights Reserved.
 
 #include "PingHost.h"
 

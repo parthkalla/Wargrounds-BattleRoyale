@@ -1,4 +1,8 @@
 #include "Game/BR_GameMode.h"
+#include "AI/BR_BotController.h"
+#include "GameFramework/PlayerStart.h"
+#include "HAL/IConsoleManager.h"
+#include "TimerManager.h"
 #include "Actors/BR_LootSpawnZone.h"
 #include "Actors/BR_VehicleSpawner.h"
 #include "Components/Match/BR_MatchFlowComponent.h"
@@ -10,6 +14,12 @@
 #include "Game/BR_PlayerController.h"
 #include "Game/BR_PlayerState.h"
 #include "Shared/BR_Types.h"
+#include "UI/BR_HUD.h"
+
+namespace BRTrees { void FixWorld(UWorld* World); }
+
+static TAutoConsoleVariable<int32> CVarBRBots(TEXT("BR.Bots"), 1, TEXT("Fill empty player slots with bots (0 = off)."));
+static TAutoConsoleVariable<int32> CVarBRMaxBots(TEXT("BR.MaxBots"), 99, TEXT("Upper limit on the number of bots."));
 
 ABR_GameMode::ABR_GameMode()
 {
@@ -17,17 +27,19 @@ ABR_GameMode::ABR_GameMode()
 	PlayerStateClass = ABR_PlayerState::StaticClass();
 	DefaultPawnClass = ABR_Character::StaticClass();
 	PlayerControllerClass = ABR_PlayerController::StaticClass();
+	HUDClass = ABR_HUD::StaticClass();
 }
 
 void ABR_GameMode::BeginPlay()
 {
 	Super::BeginPlay();
+	BRTrees::FixWorld(GetWorld());
 
 	if (ABR_GameState* GS = GetBRGameState())
 	{
 		if (const UDA_BR_MatchRules* Rules = MatchRules.LoadSynchronous())
 		{
-			GS->TeamSize = Rules->TeamSize;
+			GS->TeamSize = UBR_TeamManagerComponent::ResolveTeamSize(Rules->TeamSize);
 			GS->GameModeType = Rules->GameModeType;
 			if (GS->MatchFlowComponent)
 			{
@@ -41,6 +53,7 @@ void ABR_GameMode::BeginPlay()
 		}
 	}
 
+	GetWorldTimerManager().SetTimer(BotTimerHandle, this, &ABR_GameMode::TickBots, 0.5f, true, 1.0f);
 	UpdateAliveCount();
 }
 
@@ -80,6 +93,10 @@ void ABR_GameMode::PostLogin(APlayerController* NewPlayer)
 					PS->MarkEliminated(GS->AlivePlayerCount + 1);
 					PS->bIsSpectating = true;
 				}
+			}
+			else if (NewPlayer)
+			{
+				GS->MatchFlowComponent->HandlePawnJoined(NewPlayer->GetPawn());
 			}
 		}
 	}
@@ -216,4 +233,134 @@ bool ABR_GameMode::IsTeamMode() const
 ABR_GameState* ABR_GameMode::GetBRGameState() const
 {
 	return GetGameState<ABR_GameState>();
+}
+
+void ABR_GameMode::TickBots()
+{
+	ABR_GameState* GS = GetBRGameState();
+	UWorld* World = GetWorld();
+	if (!GS || !GS->MatchFlowComponent || !World)
+	{
+		return;
+	}
+	Bots.RemoveAll([](const TWeakObjectPtr<ABR_BotController>& Bot) { return !Bot.IsValid(); });
+
+	const EBR_MatchPhase Phase = GS->MatchFlowComponent->GetMatchPhase();
+	if (Phase > EBR_MatchPhase::PreMatch)
+	{
+		return;
+	}
+
+	const UDA_BR_MatchRules* Rules = MatchRules.LoadSynchronous();
+	const int32 MaxPlayers = Rules ? Rules->MaxPlayers : 100;
+	const int32 Humans = GetNumPlayers();
+	const int32 Desired = CVarBRBots.GetValueOnGameThread() > 0
+		? FMath::Clamp(MaxPlayers - Humans, 0, CVarBRMaxBots.GetValueOnGameThread())
+		: 0;
+
+	// Humans have priority: trim bots as people join.
+	while (Bots.Num() > Desired)
+	{
+		RemoveBot(Bots.Last().Get());
+		Bots.Pop();
+	}
+
+	// Trickle in during the lobby like players connecting; top up at once before the plane.
+	int32 ToAdd = Desired - Bots.Num();
+	if (Phase == EBR_MatchPhase::Lobby || Phase == EBR_MatchPhase::None)
+	{
+		ToAdd = FMath::Min(ToAdd, FMath::RandRange(1, 4));
+	}
+	bool bAdded = false;
+	for (int32 I = 0; I < ToAdd; ++I)
+	{
+		if (!SpawnBot())
+		{
+			break;
+		}
+		bAdded = true;
+	}
+	if (bAdded)
+	{
+		UpdateAliveCount();
+	}
+}
+
+bool ABR_GameMode::SpawnBot()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+	if (BotSpawnPoints.Num() == 0)
+	{
+		for (TActorIterator<APlayerStart> It(World); It; ++It)
+		{
+			BotSpawnPoints.Add(It->GetActorLocation());
+		}
+		if (BotSpawnPoints.Num() == 0)
+		{
+			return false;
+		}
+	}
+
+	static const TCHAR* First[] = { TEXT("Shadow"), TEXT("Rogue"), TEXT("Viper"), TEXT("Ghost"), TEXT("Blaze"), TEXT("Rahul"), TEXT("Aman"), TEXT("Sniper"), TEXT("Desi"), TEXT("Toxic"),
+		TEXT("Lucky"), TEXT("Storm"), TEXT("Arjun"), TEXT("Kabir"), TEXT("Noob"), TEXT("Pro"), TEXT("Silent"), TEXT("Mad"), TEXT("Iron"), TEXT("Wolf"), TEXT("Ninja"), TEXT("Raja"), TEXT("Tiger"), TEXT("Rocky") };
+	static const TCHAR* Second[] = { TEXT("King"), TEXT("OP"), TEXT("Gamer"), TEXT("Killer"), TEXT("YT"), TEXT("X"), TEXT("Boss"), TEXT("Master"), TEXT("_07"), TEXT("Legend"), TEXT("99"),
+		TEXT("Hunter"), TEXT("Pvt"), TEXT("Bhai"), TEXT("Rider"), TEXT("Clutch"), TEXT("Soul"), TEXT("Ace"), TEXT("Wala"), TEXT("_FF") };
+
+	FVector Loc = BotSpawnPoints[FMath::RandRange(0, BotSpawnPoints.Num() - 1)];
+	Loc += FVector(FMath::FRandRange(-900.f, 900.f), FMath::FRandRange(-900.f, 900.f), 0.f);
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BRBotSpawn), false);
+	if (World->LineTraceSingleByChannel(Hit, Loc + FVector(0.f, 0.f, 1500.f), Loc - FVector(0.f, 0.f, 3000.f), ECC_Visibility, Params))
+	{
+		Loc = Hit.ImpactPoint + FVector(0.f, 0.f, 100.f);
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	ABR_BotController* Bot = World->SpawnActor<ABR_BotController>(ABR_BotController::StaticClass(), Loc, FRotator::ZeroRotator, SpawnParams);
+	if (!Bot)
+	{
+		return false;
+	}
+	// Most bots are average, a few are sharp, a few are clueless.
+	Bot->Skill = FMath::Clamp((FMath::FRand() + FMath::FRand() + FMath::FRand()) / 3.f * 1.1f, 0.05f, 0.95f);
+
+	UClass* PawnClass = DefaultPawnClass ? DefaultPawnClass.Get() : ABR_Character::StaticClass();
+	APawn* Pawn = World->SpawnActor<APawn>(PawnClass, Loc, FRotator(0.f, FMath::FRandRange(-180.f, 180.f), 0.f), SpawnParams);
+	if (!Pawn)
+	{
+		Bot->Destroy();
+		return false;
+	}
+	Bot->Possess(Pawn);
+	Bot->SetControlRotation(Pawn->GetActorRotation());
+	if (APlayerState* PS = Bot->PlayerState)
+	{
+		++BotSerial;
+		FString Name = FString(First[FMath::RandRange(0, UE_ARRAY_COUNT(First) - 1)]) + Second[FMath::RandRange(0, UE_ARRAY_COUNT(Second) - 1)];
+		if (FMath::FRand() < 0.35f)
+		{
+			Name += FString::FromInt(FMath::RandRange(1, 999));
+		}
+		PS->SetPlayerName(Name);
+	}
+	Bots.Add(Bot);
+	return true;
+}
+
+void ABR_GameMode::RemoveBot(ABR_BotController* Bot)
+{
+	if (!Bot)
+	{
+		return;
+	}
+	if (APawn* Pawn = Bot->GetPawn())
+	{
+		Pawn->Destroy();
+	}
+	Bot->Destroy();
 }

@@ -1,8 +1,10 @@
-﻿// Copyright (c) 2023 Betide Studio. All Rights Reserved.
+// Copyright (c) 2026 Asrock Studios. All Rights Reserved.
 
 
 #include "EOK_LoginwithAuth_AsyncFunction.h"
 
+#include "EOKLicenseManager.h"
+#include "Online.h"
 #include "OnlineSubsystemEOK/SdkFunctions/ConnectInterface/EOK_ConnectSubsystem.h"
 
 UEOK_LoginwithAuth_AsyncFunction* UEOK_LoginwithAuth_AsyncFunction::LoginWithAuth(TEnumAsByte<EEOK_ELoginCredentialType> CredentialType, TEnumAsByte<EEOK_EExternalCredentialType> ExternalCredentialType, FString Id, FString Token)
@@ -18,6 +20,21 @@ UEOK_LoginwithAuth_AsyncFunction* UEOK_LoginwithAuth_AsyncFunction::LoginWithAut
 void UEOK_LoginwithAuth_AsyncFunction::Activate()
 {
 	Super::Activate();
+
+	FString LicenseError;
+	if (!FEOKLicenseManager::Get().EnsureLicensed(&LicenseError))
+	{
+		UE_LOG(LogEOK, Error, TEXT("LoginUsingAuthInterface: %s"), *LicenseError);
+		OnFailure.Broadcast(FEOK_EpicAccountId(), FEOK_ProductUserId(), LicenseError);
+		SetReadyToDestroy();
+#if ENGINE_MAJOR_VERSION == 5
+		MarkAsGarbage();
+#else
+		MarkPendingKill();
+#endif
+		return;
+	}
+
 	if(const IOnlineSubsystem *SubsystemRef = Online::GetSubsystem(GetWorld()))
 	{
 		if(const IOnlineIdentityPtr IdentityPointerRef = SubsystemRef->GetIdentityInterface())
@@ -27,7 +44,17 @@ void UEOK_LoginwithAuth_AsyncFunction::Activate()
 			FOnlineAccountCredentials AccountDetails;
 			AccountDetails.Id = Var_Id;
 			AccountDetails.Token = Var_Token;
-			AccountDetails.Type = "eas_+_" + UEnum::GetValueAsString(Var_CredentialType) + "_+_" + UEnum::GetValueAsString(Var_ExternalCredentialType);
+			FString CredentialTypeStr;
+			FString ExternalCredentialTypeStr;
+			if (const UEnum* CredentialEnum = FindObject<UEnum>(nullptr, TEXT("/Script/OnlineSubsystemEOK.EEOK_ELoginCredentialType")))
+			{
+				CredentialTypeStr = CredentialEnum->GetNameStringByValue(static_cast<int64>(Var_CredentialType));
+			}
+			if (const UEnum* ExternalEnum = FindObject<UEnum>(nullptr, TEXT("/Script/OnlineSubsystemEOK.EEOK_EExternalCredentialType")))
+			{
+				ExternalCredentialTypeStr = ExternalEnum->GetNameStringByValue(static_cast<int64>(Var_ExternalCredentialType));
+			}
+			AccountDetails.Type = "eas_+_" + CredentialTypeStr + "_+_" + ExternalCredentialTypeStr;
 			IdentityPointerRef->OnLoginCompleteDelegates->AddUObject(this,&UEOK_LoginwithAuth_AsyncFunction::LoginCallback);
 			IdentityPointerRef->Login(0,AccountDetails);
 			return;

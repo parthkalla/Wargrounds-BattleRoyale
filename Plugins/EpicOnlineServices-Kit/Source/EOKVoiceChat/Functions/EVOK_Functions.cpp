@@ -1,4 +1,4 @@
-﻿// Copyright 2023 Betide Studio. All rights reserved.
+// Copyright (c) 2026 Asrock Studios. All Rights Reserved.
 
 
 #include "EVOK_Functions.h"

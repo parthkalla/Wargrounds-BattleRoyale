@@ -1,5 +1,6 @@
 #include "Components/Match/BR_MatchTimerComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/GameStateBase.h"
 #include "Net/UnrealNetwork.h"
 
 UBR_MatchTimerComponent::UBR_MatchTimerComponent(const FObjectInitializer& ObjectInitializer)
@@ -69,7 +70,15 @@ void UBR_MatchTimerComponent::OnRep_MatchEndTime()
 float UBR_MatchTimerComponent::GetServerTime() const
 {
 	const UWorld* World = GetWorld();
-	return World ? World->GetTimeSeconds() : 0.0f;
+	if (!World)
+	{
+		return 0.0f;
+	}
+	if (const AGameStateBase* GS = World->GetGameState())
+	{
+		return static_cast<float>(GS->GetServerWorldTimeSeconds());
+	}
+	return World->GetTimeSeconds();
 }
 
 void UBR_MatchTimerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

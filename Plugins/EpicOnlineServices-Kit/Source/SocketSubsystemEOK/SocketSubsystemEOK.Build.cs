@@ -12,6 +12,8 @@ public class SocketSubsystemEOK : ModuleRules
 		PrivatePCHHeaderFile = "Public/InternetAddrEOK.h";
 		
 		PublicDefinitions.Add("SocketSubsystemEOK_API=DLLEXPORT");
+		PublicDefinitions.Add($"ENGINE_MAJOR_VERSION={Target.Version.MajorVersion}");
+		PublicDefinitions.Add($"ENGINE_MINOR_VERSION={Target.Version.MinorVersion}");
 		
 		PublicDependencyModuleNames.AddRange(
 			new string[]

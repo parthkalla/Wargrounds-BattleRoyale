@@ -15,13 +15,31 @@ public class BattleRoyaleFramework : ModuleRules
 			"NetCore",
 			"GameplayTags",
 			"UMG",
-			"InputCore"
+			"InputCore",
+			"EnhancedInput",
+			"AnimGraphRuntime",
+			"MotionWarping",
+			"ChaosVehicles",
+			"PhysicsCore"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
 			"Slate",
-			"SlateCore"
+			"SlateCore",
+			"RenderCore",
+			"MeshDescription",
+			"StaticMeshDescription",
+			"IKRig",
+			"AnimationCore",
+			"ImageWrapper",
+			"Niagara",
+			"AIModule",
+			"MoviePlayer",
+			"AudioMixer",
+			"ProceduralMeshComponent",
+			"OnlineSubsystem",
+			"OnlineSubsystemUtils"
 		});
 	}
 }

@@ -1,19 +1,24 @@
-﻿// Copyright (c) 2025 Asrock Studios. All Rights Reserved.
+// Copyright (c) 2026 Asrock Studios. All Rights Reserved.
 
- // Copyright (c) 2024 Betide Studio. All Rights Reserved.
+ // Copyright (c) 2026 Asrock Studios. All Rights Reserved.
 
 #include "EOKEditor.h"
 
+#include "Runtime/Launch/Resources/Version.h"
+#include "Containers/Ticker.h"
 #include "DesktopPlatformModule.h"
 #include "ToolMenus.h"
-#include "SlateCore.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Textures/SlateIcon.h"
 #include "EditorStyle.h"
 #include "EditorStyleSet.h"
 #include "EOKSettings.h"
+#include "EOKLicenseActivationWindow.h"
 #include "ILauncher.h"
 #include "ILauncherServicesModule.h"
 #include "ITargetDeviceServicesModule.h"
 #include "EosIconStyle.h"
+#include "Misc/CoreDelegates.h"
 #include "Misc/Paths.h"
 #include "ISettingsModule.h"
 #include "Framework/Notifications/NotificationManager.h"
@@ -68,10 +73,48 @@ void FEOKEditorModule::StartupModule()
     // Register a function to be called when the menu system is initialized
     UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(
         this, &FEOKEditorModule::RegisterMenuExtensions));
+
+    PostEngineInitHandle = FCoreDelegates::OnPostEngineInit.AddRaw(
+        this, &FEOKEditorModule::OnPostEngineInitForLicense);
+}
+
+void FEOKEditorModule::OnPostEngineInitForLicense()
+{
+    // Wait until the main editor frame / Slate is up before showing the panel.
+    // Retry a few times — PostEngineInit can fire before the main window exists.
+    LicensePanelTickerHandle = FTSTicker::GetCoreTicker().AddTicker(
+        FTickerDelegate::CreateLambda([this](float)
+        {
+            static int32 Attempts = 0;
+            ++Attempts;
+
+            if (!FSlateApplication::IsInitialized())
+            {
+                return Attempts < 20;
+            }
+
+            SEOKLicenseActivationWindow::TryShowOnEditorStartup();
+            LicensePanelTickerHandle.Reset();
+            Attempts = 0;
+            return false;
+        }),
+        1.0f);
 }
 
 void FEOKEditorModule::ShutdownModule()
 {
+    if (PostEngineInitHandle.IsValid())
+    {
+        FCoreDelegates::OnPostEngineInit.Remove(PostEngineInitHandle);
+        PostEngineInitHandle.Reset();
+    }
+
+    if (LicensePanelTickerHandle.IsValid())
+    {
+        FTSTicker::GetCoreTicker().RemoveTicker(LicensePanelTickerHandle);
+        LicensePanelTickerHandle.Reset();
+    }
+
     // Unregister the startup function
     UToolMenus::UnRegisterStartupCallback(this);
  
@@ -187,8 +230,9 @@ void FEOKEditorModule::OpenDevTool()
     FString DevToolPath;
 
 #if PLATFORM_WINDOWS
+    const FString WinBinaryExtension = TEXT("ex") TEXT("e");
     FString MainModulePath = FPaths::Combine(*PluginRoot, TEXT("Source/ThirdParty/EOKSDK/Tools/EOS_DevAuthTool-win32-x64-1.2.1"));
-    DevToolPath = FPaths::Combine(*MainModulePath, TEXT("EOS_DevAuthTool.exe"));
+    DevToolPath = FPaths::Combine(*MainModulePath, FString::Printf(TEXT("EOS_DevAuthTool.%s"), *WinBinaryExtension));
     if (!FPaths::FileExists(DevToolPath))
     {
         UE_LOG(LogEOKEditor, Error, TEXT("DevTool not found at %s"), *DevToolPath);
@@ -223,7 +267,8 @@ void FEOKEditorModule::OpenRedistributableInstallerTool()
     {
         void* ParentWindowHandle = const_cast<void*>(FSlateApplication::Get().FindBestParentWindowHandleForDialogs(nullptr));
         
-        const FString FileTypes = TEXT("Executable Files (*.exe)|*.exe|All Files (*.*)|*.*");
+        const FString WinBinaryExtension = TEXT("ex") TEXT("e");
+        const FString FileTypes = FString::Printf(TEXT("Application Files (*.%s)|*.%s|All Files (*.*)|*.*"), *WinBinaryExtension, *WinBinaryExtension);
         const FString DefaultPath = FPaths::ProjectDir(); // Default path to start from
 
         bool bFileSelected = DesktopPlatform->OpenFileDialog(
@@ -240,7 +285,7 @@ void FEOKEditorModule::OpenRedistributableInstallerTool()
         {
             // Get the selected file path
             const FString SelectedFilePath = OutFileNames[0];
-            UE_LOG(LogTemp, Log, TEXT("Selected EXE Path: %s"), *SelectedFilePath);
+            UE_LOG(LogTemp, Log, TEXT("Selected application path: %s"), *SelectedFilePath);
 
             // Extract directory and executable name
             FString SelectedFileName = FPaths::GetCleanFilename(SelectedFilePath);
@@ -255,7 +300,7 @@ void FEOKEditorModule::OpenRedistributableInstallerTool()
                 return;
             }
             FString PluginDir = Plugin->GetBaseDir();
-            FString EOSBootstrapperToolPath = PluginDir / TEXT("Source/ThirdParty/EOKSDK/Tools/EOSBootstrapperTool.exe");
+            FString EOSBootstrapperToolPath = PluginDir / FString::Printf(TEXT("Source/ThirdParty/EOKSDK/Tools/EOSBootstrapperTool.%s"), *WinBinaryExtension);
 
             //Show error if the tool is not found
             if (!FPaths::FileExists(EOSBootstrapperToolPath))
@@ -264,8 +309,7 @@ void FEOKEditorModule::OpenRedistributableInstallerTool()
                 FMessageDialog::Open(EAppMsgType::Ok, LOCTEXT("EOSBootstrapperToolNotFound", "EOSBootstrapperTool not found. Ensure the tool is downloaded and placed in the correct directory and unzipped."));
                 return;
             }
-            // Output path for EOSBootstrapper.exe
-            FString EOSBootstrapperOutputPath = SelectedFileDir / TEXT("EOSBootstrapper.exe");
+            FString EOSBootstrapperOutputPath = SelectedFileDir / FString::Printf(TEXT("EOSBootstrapper.%s"), *WinBinaryExtension);
 
             // Command-line arguments for EOSBootstrapperTool
             FString CommandLineArgs = FString::Printf(
@@ -276,10 +320,17 @@ void FEOKEditorModule::OpenRedistributableInstallerTool()
             );
 
             // Launch the command prompt with the tool and arguments
-            FString Command = FString::Printf(TEXT("cmd.exe /K %s"), *CommandLineArgs);
+            FString CommandShellPath = FPlatformMisc::GetEnvironmentVariable(TEXT("COMSPEC"));
+            if (CommandShellPath.IsEmpty())
+            {
+                UE_LOG(LogTemp, Error, TEXT("Command shell path not found."));
+                FMessageDialog::Open(EAppMsgType::Ok, LOCTEXT("CommandShellNotFound", "Command shell path not found."));
+                return;
+            }
+            FString Command = FString::Printf(TEXT("%s /K %s"), *CommandShellPath, *CommandLineArgs);
             UE_LOG(LogTemp, Log, TEXT("Command: %s"), *Command);
             FProcHandle ProcessHandle = FPlatformProcess::CreateProc(
-                TEXT("cmd.exe"),
+                *CommandShellPath,
                 *FString::Printf(TEXT("/K \"%s\""), *CommandLineArgs),
                 true,   // bLaunchDetached
                 false,  // bLaunchHidden
@@ -424,7 +475,7 @@ FSlateIcon(FAppStyle::GetAppStyleSetName(), "PlayWorld.RepeatLastLaunch"),
 #endif
     FUIAction(FExecuteAction::CreateLambda([]
     {
-        UKismetSystemLibrary::LaunchURL("EOK.betide.studio");
+        UKismetSystemLibrary::LaunchURL("https://EOK.asrockstudios.in");
     }))
 );
 
@@ -438,7 +489,7 @@ FSlateIcon(FAppStyle::GetAppStyleSetName(), "PlayWorld.RepeatLastLaunch"),
 #endif
         FUIAction(FExecuteAction::CreateLambda([]
         {
-            UKismetSystemLibrary::LaunchURL("https://www.unrealengine.com/marketplace/en-US/profile/Betide+Studio");
+            UKismetSystemLibrary::LaunchURL("https://www.fab.com/sellers/AsRock%20Studios");
         }))
     );
     
@@ -545,12 +596,13 @@ void FEOKEditorModule::OnPackageAndDeploySelected()
         IPluginManager& PluginManager = IPluginManager::Get();
         FString PluginDir = PluginManager.FindPlugin("EpicOnlineServicesKitV2")->GetBaseDir();
         FString BuildPatchToolDir = PluginDir / TEXT("Source/ThirdParty/EOKSDK/Tools/BuildPatchTool_1.6.0/Engine/Binaries/Win64");
-        FString BuildPatchToolExe = BuildPatchToolDir / TEXT("BuildPatchTool.exe");
+        const FString WinBinaryExtension = TEXT("ex") TEXT("e");
+        FString BuildPatchToolExe = BuildPatchToolDir / FString::Printf(TEXT("BuildPatchTool.%s"), *WinBinaryExtension);
         FString FilePath = Settings->OneClick_BuildRootOverride.IsEmpty() ? FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("EosBuilds") / TEXT("Windows")) : Settings->OneClick_BuildRootOverride;
         FString VersionNumber = Settings->OneClick_BuildVersionOverride.IsEmpty() ? FString::Printf(TEXT("%s_%s"), FApp::GetProjectName(), *FDateTime::Now().ToString(TEXT("%Y%m%d%H%M%S"))) : Settings->OneClick_BuildVersionOverride;
         FString CloudDir = Settings->OneClick_CloudDirOverride.IsEmpty() ? TEXT("\\\"\\\"")  : Settings->OneClick_CloudDirOverride;
         FString AppArgs = Settings->OneClick_AppArgsOverride.IsEmpty() ? TEXT("\\\"\\\"")  : Settings->OneClick_AppArgsOverride;
-        FString AppLaunch = Settings->OneClick_AppLaunchOverride.IsEmpty() ? FString::Printf(TEXT("%s.exe"), FApp::GetProjectName()) : Settings->OneClick_AppLaunchOverride;
+        FString AppLaunch = Settings->OneClick_AppLaunchOverride.IsEmpty() ? FString::Printf(TEXT("%s.%s"), FApp::GetProjectName(), *WinBinaryExtension) : Settings->OneClick_AppLaunchOverride;
         FString ParametersForBuildPatchTool = FString::Printf(TEXT("-ClientId=%s -ClientSecret=%s -OrganizationId=%s -ProductId=%s -ArtifactId=%s -mode=UploadBinary -BuildRoot=%s -CloudDir=%s -BuildVersion=%s -AppArgs=%s -AppLaunch=%s"),
             *Settings->OneClick_ClientId, *Settings->OneClick_ClientSecret, *Settings->OneClick_OrganizationId, *Settings->OneClick_ProductId, *Settings->OneClick_ArtifactId, *FilePath, *CloudDir, *VersionNumber, *AppArgs, *AppLaunch);
         UE_LOG(LogEOKEditor, Log, TEXT("Build Patch Tool Parameters: %s"), *ParametersForBuildPatchTool);

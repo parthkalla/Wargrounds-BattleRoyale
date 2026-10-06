@@ -3,13 +3,13 @@
 	"Version": 1,
 	"VersionName": "1.0.0",
 	"FriendlyName": "Battle Royale Framework",
-	"Description": "Multiplayer Battle Royale framework: Solo/Trio/Squad, Classic/Powers/WarGrounds, replicated match flow, weapons, vehicles, and zones.",
+	"Description": "Multiplayer Battle Royale framework: Solo/Trio/Squad, Classic/Powers/WarGrounds, replicated match flow, weapons, vehicles, zones, plus ALS locomotion content (AdvancedLocomotionV4).",
 	"Category": "Gameplay",
 	"CreatedBy": "Asrock Studios",
 	"CreatedByURL": "https://asrockstudios.in",
 	"DocsURL": "https://asrockstudios.in",
 	"SupportURL": "https://asrockstudios.in/support",
-	"EngineVersion": "5.7.0",
+	"EngineVersion": "5.8.0",
 	"CanContainContent": true,
 	"IsBetaVersion": true,
 	"Installed": true,
@@ -25,6 +25,45 @@
 				"Android",
 				"IOS"
 			]
+		},
+		{
+			"Name": "BattleRoyaleFrameworkEditor",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "EnhancedInput",
+			"Enabled": true
+		},
+		{
+			"Name": "MotionWarping",
+			"Enabled": true
+		},
+		{
+			"Name": "Niagara",
+			"Enabled": true
+		},
+		{
+			"Name": "ChaosVehiclesPlugin",
+			"Enabled": true
+		},
+		{
+			"Name": "IKRig",
+			"Enabled": true
+		},
+		{
+			"Name": "ProceduralMeshComponent",
+			"Enabled": true
+		},
+		{
+			"Name": "OnlineSubsystem",
+			"Enabled": true
+		},
+		{
+			"Name": "OnlineSubsystemUtils",
+			"Enabled": true
 		}
 	],
 	"MarketplaceURL": "",

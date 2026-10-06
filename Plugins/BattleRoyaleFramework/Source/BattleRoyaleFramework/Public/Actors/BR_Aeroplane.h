@@ -5,6 +5,10 @@
 #include "BR_Aeroplane.generated.h"
 
 class APawn;
+class USceneComponent;
+class USkeletalMeshComponent;
+class USpringArmComponent;
+class UCameraComponent;
 
 UCLASS(Blueprintable)
 class BATTLEROYALEFRAMEWORK_API ABR_Aeroplane : public AActor
@@ -14,7 +18,6 @@ class BATTLEROYALEFRAMEWORK_API ABR_Aeroplane : public AActor
 public:
 	ABR_Aeroplane();
 
-	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -27,32 +30,67 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "BattleRoyale|Plane")
 	void ForceJumpAll();
 
+	/** Server only. Clients go through ABR_Character::ServerJumpFromPlane. */
 	UFUNCTION(BlueprintCallable, Category = "BattleRoyale|Plane")
 	void RequestJump(APawn* PlayerPawn);
 
-	UFUNCTION(Server, Reliable, WithValidation, Category = "BattleRoyale|Plane")
-	void ServerRequestJump(APawn* PlayerPawn);
+	UFUNCTION(BlueprintPure, Category = "BattleRoyale|Plane")
+	bool IsSeated(const APawn* PlayerPawn) const { return SeatedPlayers.Contains(PlayerPawn); }
+
+	UFUNCTION(BlueprintPure, Category = "BattleRoyale|Plane")
+	float GetFlightDuration() const;
+
+	UFUNCTION(BlueprintPure, Category = "BattleRoyale|Plane")
+	FVector GetLocationAtServerTime(float ServerTime) const;
+
+	/** Gear up + turbines spinning on the transport's AnimBP (IL78 variables; ignored when missing). */
+	static void ApplyFlightPose(USkeletalMeshComponent* Mesh);
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "BattleRoyale|Plane")
+	TObjectPtr<USceneComponent> Root;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "BattleRoyale|Plane")
+	TObjectPtr<USkeletalMeshComponent> PlaneMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "BattleRoyale|Plane")
+	TObjectPtr<USpringArmComponent> CameraBoom;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "BattleRoyale|Plane")
+	TObjectPtr<UCameraComponent> PlaneCamera;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "BattleRoyale|Plane")
-	float FlightSpeed = 5000.0f;
+	float FlightSpeed = 6000.0f;
+
+	/** Seconds before the end of the route when remaining players are pushed out. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "BattleRoyale|Plane")
+	float ForceJumpBeforeEnd = 3.0f;
+
+	/** Spawn offset below the plane when a player jumps. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "BattleRoyale|Plane")
+	float JumpDropOffset = 800.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "BattleRoyale|Plane")
-	float ForceJumpTime = 55.0f;
+	FVector SeatOffset = FVector(-4500.f, 0.f, 900.f);
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "BattleRoyale|Plane")
 	float FlightProgress = 0.0f;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "BattleRoyale|Plane")
-	FVector FlightStart = FVector(-50000.f, 0.f, 15000.f);
+	FVector FlightStart = FVector(-20000.f, 0.f, 8000.f);
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "BattleRoyale|Plane")
-	FVector FlightEnd = FVector(50000.f, 0.f, 15000.f);
+	FVector FlightEnd = FVector(20000.f, 0.f, 8000.f);
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "BattleRoyale|Plane")
+	float FlightStartServerTime = 0.0f;
 
 protected:
 	void JumpPlayerInternal(APawn* PlayerPawn);
+	float GetServerTime() const;
 
 	UPROPERTY(Replicated)
 	TArray<TObjectPtr<APawn>> SeatedPlayers;
 
 	FTimerHandle ForceJumpHandle;
+
 };

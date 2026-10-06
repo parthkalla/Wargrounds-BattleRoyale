@@ -9,6 +9,8 @@ public class EOKShared : ModuleRules
 	public EOKShared(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PublicDefinitions.Add("EOKShared_API=DLLEXPORT");
+		PublicDefinitions.Add($"ENGINE_MAJOR_VERSION={Target.Version.MajorVersion}");
+		PublicDefinitions.Add($"ENGINE_MINOR_VERSION={Target.Version.MinorVersion}");
 		
 		PublicDependencyModuleNames.AddRange(new string[] { "EOKSDK" });
 		Type = ModuleType.CPlusPlus;
@@ -21,6 +23,7 @@ public class EOKShared : ModuleRules
 				"CoreUObject",
 				"EOKSDK",
 				"Projects",
+				"EpicOnlineServicesKitV2",
 			}
 		);
 	}

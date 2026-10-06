@@ -4,11 +4,12 @@
 #include "GameFramework/PlayerController.h"
 #include "BR_PlayerController.generated.h"
 
-class UBR_WeaponComponent;
-class UBR_InventoryComponent;
-class UBR_PowerComponent;
-class ABR_Aeroplane;
+class UUserWidget;
 
+/**
+ * BR PlayerController — combat/plane helpers remain BlueprintCallable.
+ * Primary Enhanced Input locomotion lives on ABR_Character.
+ */
 UCLASS(Blueprintable)
 class BATTLEROYALEFRAMEWORK_API ABR_PlayerController : public APlayerController
 {
@@ -17,6 +18,8 @@ class BATTLEROYALEFRAMEWORK_API ABR_PlayerController : public APlayerController
 public:
 	ABR_PlayerController();
 
+	virtual void BeginPlay() override;
+	virtual void OnPossess(APawn* InPawn) override;
 	virtual void SetupInputComponent() override;
 
 	UFUNCTION(BlueprintCallable, Category = "BattleRoyale|Input")
@@ -36,4 +39,11 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "BattleRoyale|Input")
 	void InputInteract();
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "BattleRoyale|HUD")
+	TSubclassOf<UUserWidget> HudWidgetClass;
+
+protected:
+	UPROPERTY()
+	TObjectPtr<UUserWidget> ActiveHudWidget;
 };

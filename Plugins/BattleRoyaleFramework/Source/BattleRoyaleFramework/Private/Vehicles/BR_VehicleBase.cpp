@@ -53,6 +53,7 @@ void ABR_VehicleBase::ServerTryEnter_Implementation(APawn* Passenger, int32 Seat
 			C->Possess(this);
 		}
 	}
+	OnPassengerEntered(Passenger);
 }
 
 bool ABR_VehicleBase::ServerTryEnter_Validate(APawn* Passenger, int32 SeatIndex)
@@ -66,9 +67,13 @@ void ABR_VehicleBase::ServerExit_Implementation(APawn* Passenger)
 	{
 		return;
 	}
+	if (!Occupants.Contains(Passenger))
+	{
+		return;
+	}
 	Occupants.Remove(Passenger);
 	Passenger->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-	Passenger->SetActorLocation(GetActorLocation() + GetActorRightVector() * 150.f);
+	Passenger->SetActorLocation(GetExitLocation(Passenger));
 	if (AController* C = GetController())
 	{
 		if (Occupants.IsEmpty())
@@ -76,6 +81,7 @@ void ABR_VehicleBase::ServerExit_Implementation(APawn* Passenger)
 			C->Possess(Cast<APawn>(Passenger));
 		}
 	}
+	OnPassengerExited(Passenger);
 }
 
 bool ABR_VehicleBase::ServerExit_Validate(APawn* Passenger)

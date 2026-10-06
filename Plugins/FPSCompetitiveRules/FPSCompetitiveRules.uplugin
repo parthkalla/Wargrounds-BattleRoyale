@@ -1,0 +1,21 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "FPS Competitive Rules",
+	"Description": "Component-based competitive rules: rounds, teams, economy, buy menu (data tables), and bomb/defuse flow for Blueprint game modes.",
+	"Category": "Gameplay",
+	"CreatedBy": "DEFINITIVEFPSKIT",
+	"CanContainContent": true,
+	"IsBetaVersion": true,
+	"Installed": false,
+	"EnabledByDefault": true,
+	"EngineVersion": "5.8.0",
+	"Modules": [
+		{
+			"Name": "FPSCompetitiveRules",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}

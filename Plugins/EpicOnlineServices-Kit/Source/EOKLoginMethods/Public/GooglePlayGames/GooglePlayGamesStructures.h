@@ -1,9 +1,11 @@
-﻿// Copyright (c) 2025 Asrock Studios. All Rights Reserved.
+// Copyright (c) 2026 Asrock Studios. All Rights Reserved.
 
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Json.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 #include "GooglePlayGamesStructures.generated.h"
 
 /**

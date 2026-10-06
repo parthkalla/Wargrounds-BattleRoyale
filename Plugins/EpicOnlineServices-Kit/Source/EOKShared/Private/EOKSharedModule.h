@@ -3,6 +3,7 @@
 #pragma once
 
 #include "Modules/ModuleInterface.h"
+#include "Runtime/Launch/Resources/Version.h"
 
 #include "EOSSDKManager.h"
 

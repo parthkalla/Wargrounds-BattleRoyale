@@ -25,17 +25,18 @@ void UEOK_GetPlayerData_AsyncFunction::Activate()
 
 void UEOK_GetPlayerData_AsyncFunction::GetPlayerData()
 {
-	if(const IOnlineSubsystem *SubsystemRef = IOnlineSubsystem::Get())
+	// Player storage belongs to the EOK user-cloud service. Do not use the
+	// process default subsystem here: the project may also have Steam enabled.
+	if(const IOnlineSubsystem *SubsystemRef = IOnlineSubsystem::Get(TEXT("EOK")))
 	{
 		if(const IOnlineIdentityPtr IdentityPointerRef = SubsystemRef->GetIdentityInterface())
 		{
 			if(const IOnlineUserCloudPtr CloudPointerRef = SubsystemRef->GetUserCloudInterface())
 			{
-				if(!IdentityPointerRef->GetUniquePlayerId(0))
+				const FUniqueNetIdPtr UserId = IdentityPointerRef->GetUniquePlayerId(0);
+				if(!UserId.IsValid())
 				{
-						{
-							UE_LOG(LogEOK, Error, TEXT("EOK Log: GetPlayerData: IdentityPointerRef->GetUniquePlayerId(0) is nullptr"));
-						}
+					UE_LOG(LogEOK, Error, TEXT("EOK Log: GetPlayerData: local EOK user is not logged in"));
 					if(!bDelegateCalled)
 					{
 						bDelegateCalled = true;
@@ -47,8 +48,9 @@ void UEOK_GetPlayerData_AsyncFunction::GetPlayerData()
 						MarkPendingKill();
 #endif
 					}
+					return;
 				}
-				TSharedPtr<const FUniqueNetId> UserIDRef = IdentityPointerRef->GetUniquePlayerId(0).ToSharedRef();
+				TSharedPtr<const FUniqueNetId> UserIDRef = UserId.ToSharedRef();
 				CloudPointerRef->OnReadUserFileCompleteDelegates.AddUObject(this, &UEOK_GetPlayerData_AsyncFunction::OnGetFileComplete);
 				CloudPointerRef->ReadUserFile(*UserIDRef, FileName);
 			}

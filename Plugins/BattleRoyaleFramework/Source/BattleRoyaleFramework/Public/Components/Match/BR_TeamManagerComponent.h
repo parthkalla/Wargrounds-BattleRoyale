@@ -31,4 +31,8 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "BattleRoyale|Teams")
 	FBRTeamsAssignedSignature OnTeamsAssigned;
+
+	/** Team mode picked in the lobby (BR.TeamMode), or RulesSize when none was picked. */
+	static EBR_TeamSize ResolveTeamSize(EBR_TeamSize RulesSize);
+	static void SetTeamModeOverride(EBR_TeamSize TeamSize);
 };

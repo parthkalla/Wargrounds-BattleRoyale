@@ -1,4 +1,7 @@
-﻿using System;
+// Copyright © 2026 Asrock Studios.
+// All rights reserved.
+
+using System;
 using System.IO;
 using UnrealBuildTool;
 
@@ -9,6 +12,8 @@ public class EOKLoginMethods : ModuleRules
         PCHUsage = ModuleRules.PCHUsageMode.UseExplicitOrSharedPCHs;
         
         PublicDefinitions.Add("EOKLoginMethods_API=DLLEXPORT");
+        PublicDefinitions.Add($"ENGINE_MAJOR_VERSION={Target.Version.MajorVersion}");
+        PublicDefinitions.Add($"ENGINE_MINOR_VERSION={Target.Version.MinorVersion}");
 
         if (Target.Platform == UnrealTargetPlatform.Android)
         {

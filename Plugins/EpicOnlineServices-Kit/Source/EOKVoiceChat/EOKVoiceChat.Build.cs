@@ -12,6 +12,8 @@ namespace UnrealBuildTool.Rules
 			PCHUsage = ModuleRules.PCHUsageMode.UseExplicitOrSharedPCHs;
 			
 			PublicDefinitions.Add("EOKVoiceChat_API=DLLEXPORT");
+			PublicDefinitions.Add($"ENGINE_MAJOR_VERSION={Target.Version.MajorVersion}");
+			PublicDefinitions.Add($"ENGINE_MINOR_VERSION={Target.Version.MinorVersion}");
 
 			PublicIncludePaths.Add(Path.Combine(ModuleDirectory, "Public"));
 

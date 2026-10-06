@@ -175,12 +175,11 @@ class EpicOnlineServicesKitV2_API UEOKSettings :
 
 public:
 
-
 	/** This will automatically setup Epic Online Services-Kit V2.
 	 *
 	 * Restart the editor after changing this value.
 	 */
-	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Epic Online Services-Kit V2 Settings")
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Epic Online Services-Kit V2 Settings", meta=(DisplayPriority=10))
 	bool bAutomaticallySetupEOK;
 	/** If set to true, on every launch of the editor, the developer tool will be launched. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="Epic Online Services-Kit V2 Settings")

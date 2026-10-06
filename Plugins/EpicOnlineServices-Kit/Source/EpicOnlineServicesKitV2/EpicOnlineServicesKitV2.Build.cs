@@ -1,4 +1,7 @@
-﻿using System.IO;
+// Copyright © 2026 Asrock Studios.
+// All rights reserved.
+
+using System.IO;
 using UnrealBuildTool;
 
 public class EpicOnlineServicesKitV2 : ModuleRules
@@ -8,6 +11,8 @@ public class EpicOnlineServicesKitV2 : ModuleRules
 		PCHUsage = ModuleRules.PCHUsageMode.UseExplicitOrSharedPCHs;
 		
 		PublicDefinitions.Add("EpicOnlineServicesKitV2_API=DLLEXPORT");
+		PublicDefinitions.Add($"ENGINE_MAJOR_VERSION={Target.Version.MajorVersion}");
+		PublicDefinitions.Add($"ENGINE_MINOR_VERSION={Target.Version.MinorVersion}");
 
 		PublicDependencyModuleNames.AddRange(
 			new string[]
@@ -26,8 +31,8 @@ public class EpicOnlineServicesKitV2 : ModuleRules
 				"SlateCore",
 				"Projects",
 				"OnlineSubsystem",
-				"Slate",
-				"SlateCore",
+				"HTTP",
+				"Json",
 			}
 		);
 		if (Target.bBuildEditor)

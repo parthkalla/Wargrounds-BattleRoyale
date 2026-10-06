@@ -881,7 +881,14 @@ void FOnlineSessionEOS::OnMemberStatusReceived(const EOS_LobbyId& LobbyId, const
 			break;
 		case EOS_ELobbyMemberStatus::EOS_LMS_KICKED:
 			{
-				EOSSubsystem->UserManager->ResolveUniqueNetId(TargetUserId, [this, LobbyNetId](FUniqueNetIdEOSRef ResolvedUniqueNetId)
+				// Check if the kicked player is the local player
+				EOS_ProductUserId LocalProductUserId = EOSSubsystem->UserManager->GetLocalProductUserId();
+				bool bIsLocalPlayerKicked = (LocalProductUserId != nullptr && 
+					EOS_ProductUserId_IsValid(LocalProductUserId) && 
+					EOS_ProductUserId_IsValid(TargetUserId) &&
+					LocalProductUserId == TargetUserId);
+				
+				EOSSubsystem->UserManager->ResolveUniqueNetId(TargetUserId, [this, LobbyNetId, bIsLocalPlayerKicked, LobbyId](FUniqueNetIdEOSRef ResolvedUniqueNetId)
 					{
 						FNamedOnlineSession* Session = GetNamedSessionFromLobbyId(*LobbyNetId);
 						if (Session)
@@ -893,6 +900,86 @@ void FOnlineSessionEOS::OnMemberStatusReceived(const EOS_LobbyId& LobbyId, const
 #else
 							TriggerOnSessionParticipantRemovedDelegates(Session->SessionName, *ResolvedUniqueNetId);
 #endif
+							
+							// If the local player was kicked, force them to leave the lobby and disconnect
+							if (bIsLocalPlayerKicked)
+							{
+								UE_LOG_ONLINE_SESSION(Warning, TEXT("[FOnlineSessionEOS::OnMemberStatusReceived] Local player was kicked from lobby. Forcing disconnect and lobby leave."));
+								
+								// Leave the lobby
+								EOS_Lobby_LeaveLobbyOptions LeaveOptions = { 0 };
+								LeaveOptions.ApiVersion = EOS_LOBBY_LEAVELOBBY_API_LATEST;
+								LeaveOptions.LobbyId = LobbyId;
+								LeaveOptions.LocalUserId = EOSSubsystem->UserManager->GetLocalProductUserId();
+								
+								FName SessionName = Session->SessionName;
+#if ENGINE_MAJOR_VERSION == 5
+								FLobbyLeftCallback* LeaveCallbackObj = new FLobbyLeftCallback(FOnlineSessionEOSWeakPtr(AsShared()));
+#else
+								FLobbyLeftCallback* LeaveCallbackObj = new FLobbyLeftCallback();
+#endif
+								LeaveCallbackObj->CallbackLambda = [this, SessionName](const EOS_Lobby_LeaveLobbyCallbackInfo* Data)
+								{
+									FNamedOnlineSession* LobbySession = GetNamedSession(SessionName);
+									if (LobbySession)
+									{
+										if (Data->ResultCode == EOS_EResult::EOS_Success)
+										{
+											UE_LOG_ONLINE_SESSION(Log, TEXT("[FOnlineSessionEOS::OnMemberStatusReceived] Successfully left lobby after being kicked."));
+										}
+										else
+										{
+											UE_LOG_ONLINE_SESSION(Warning, TEXT("[FOnlineSessionEOS::OnMemberStatusReceived] Failed to leave lobby after kick. EOS_EResult: %s"), 
+												ANSI_TO_TCHAR(EOS_EResult_ToString(Data->ResultCode)));
+										}
+										
+										// Disconnect from game session and travel to a different level
+										AsyncTask(ENamedThreads::GameThread, [this, SessionName]()
+										{
+											if (GEngine && GEngine->GetWorldContexts().Num() > 0)
+											{
+												UWorld* World = GEngine->GetWorldContexts()[0].World();
+												if (World)
+												{
+													// Disconnect from the server
+													if (APlayerController* PC = World->GetFirstPlayerController())
+													{
+														if (PC->GetNetConnection())
+														{
+															PC->ClientTravel(TEXT("?closed"), ETravelType::TRAVEL_Absolute);
+														}
+													}
+													
+													// Travel to return level or default level
+													if (UEOKSettings* EOKSettings = GetMutableDefault<UEOKSettings>())
+													{
+														FName LevelName = FName(*EOKSettings->ReturnLevelName);
+														if (!LevelName.IsNone())
+														{
+															UE_LOG_ONLINE_SESSION(Log, TEXT("[FOnlineSessionEOS::OnMemberStatusReceived] Traveling to return level: %s"), *LevelName.ToString());
+															UGameplayStatics::OpenLevel(World, LevelName, true, "");
+														}
+														else
+														{
+															UE_LOG_ONLINE_SESSION(Warning, TEXT("[FOnlineSessionEOS::OnMemberStatusReceived] ReturnLevelName is not set. Cannot travel after kick."));
+														}
+													}
+												}
+											}
+											
+											// Clean up the session
+											FNamedOnlineSession* LobbySession = GetNamedSession(SessionName);
+											if (LobbySession)
+											{
+												LobbySession->SessionState = EOnlineSessionState::NoSession;
+												RemoveNamedSession(SessionName);
+											}
+										});
+									}
+								};
+								
+								EOS_Lobby_LeaveLobby(LobbyHandle, &LeaveOptions, LeaveCallbackObj, LeaveCallbackObj->GetCallbackPtr());
+							}
 						}
 						else
 						{
@@ -1314,7 +1401,11 @@ void FOnlineSessionEOS::AddAttribute(EOS_HSessionModification SessionModHandle, 
 void FOnlineSessionEOS::SetAttributes(EOS_HSessionModification SessionModHandle, FNamedOnlineSession* Session)
 {
 	// The first will let us find it on session searches
-	const FString SearchPresence(TEXT("PRESENCESEARCH"));
+#if ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 5
+	const FString SearchPresence("PRESENCESEARCH");
+#else
+	const FString SearchPresence(SEARCH_PRESENCE.ToString());
+#endif
 	const FAttributeOptions SearchPresenceAttribute(TCHAR_TO_UTF8(*SearchPresence), true);
 	AddAttribute(SessionModHandle, &SearchPresenceAttribute);
 
@@ -2711,7 +2802,7 @@ bool FOnlineSessionEOS::JoinSession(int32 PlayerNum, FName SessionName, const FO
 			}
 			else
 			{
-				UE_LOG_ONLINE_SESSION(Warning, TEXT("Invalid session info on search result"), *SessionName.ToString());
+				UE_LOG_ONLINE_SESSION(Warning, TEXT("Invalid session info on search result %s"), *SessionName.ToString());
 			}
 		}
 		else
@@ -3910,17 +4001,36 @@ void FOnlineSessionEOS::RemovePlayerFromSession(int32 LocalUserNum, FName Sessio
 	FNamedOnlineSession* Session = GetNamedSession(SessionName);
 	if (Session)
 	{
+		// Validate LocalUserId before proceeding
+		EOS_ProductUserId LocalUserId = EOSSubsystem->UserManager->GetLocalProductUserId(LocalUserNum);
+		if (LocalUserId == nullptr)
+		{
+			UE_LOG_ONLINE_SESSION(Error, TEXT("[FOnlineSessionEOS::RemovePlayerFromSession] Invalid LocalUserId for player %d. User may not be logged in."), LocalUserNum);
+			return;
+		}
+		
 		const FUniqueNetIdEOS& TargetPlayerEOSId = FUniqueNetIdEOS::Cast(TargetPlayerId);
+		EOS_ProductUserId TargetUserId = TargetPlayerEOSId.GetProductUserId();
+		
+		// Validate TargetUserId
+		if (TargetUserId == nullptr || EOS_ProductUserId_IsValid(TargetUserId) == EOS_FALSE)
+		{
+			UE_LOG_ONLINE_SESSION(Error, TEXT("[FOnlineSessionEOS::RemovePlayerFromSession] Invalid TargetUserId. Cannot kick player."));
+			return;
+		}
+		
 		if(!Session->SessionInfo->GetSessionId().IsValid())
 		{
 			UE_LOG_ONLINE_SESSION(Warning, TEXT("[FOnlineSessionEOS::RemovePlayerFromSession] Session %s has an invalid session id."), *SessionName.ToString());
+			return;
 		}
+		
 		EOS_Lobby_KickMemberOptions KickMemberOptions = {};
 		KickMemberOptions.ApiVersion = EOS_LOBBY_KICKMEMBER_API_LATEST;
 		const FTCHARToUTF8 Utf8LobbyId(*Session->SessionInfo->GetSessionId().ToString());
 		KickMemberOptions.LobbyId = (EOS_LobbyId)Utf8LobbyId.Get();
-		KickMemberOptions.LocalUserId = EOSSubsystem->UserManager->GetLocalProductUserId(LocalUserNum);
-		KickMemberOptions.TargetUserId = TargetPlayerEOSId.GetProductUserId();
+		KickMemberOptions.LocalUserId = LocalUserId;
+		KickMemberOptions.TargetUserId = TargetUserId;
 #if ENGINE_MAJOR_VERSION == 5
 		FLobbyRemovePlayerCallback* CallbackObj = new FLobbyRemovePlayerCallback(FOnlineSessionEOSWeakPtr(AsShared()));
 #else
@@ -3930,11 +4040,12 @@ void FOnlineSessionEOS::RemovePlayerFromSession(int32 LocalUserNum, FName Sessio
 		{
 			if (Data->ResultCode == EOS_EResult::EOS_Success)
 			{
-				UE_LOG_ONLINE_SESSION(Verbose, TEXT("[FOnlineSessionEOS::RemovePlayerFromSession] KickMember finished successfully for lobby %hs."), Data->LobbyId);
+				UE_LOG_ONLINE_SESSION(Log, TEXT("[FOnlineSessionEOS::RemovePlayerFromSession] KickMember finished successfully for lobby %hs. TargetUserId will be removed from session."), Data->LobbyId);
 			}
 			else
 			{
-				UE_LOG_ONLINE_SESSION(Warning, TEXT("[FOnlineSessionEOS::RemovePlayerFromSession] KickMember not successful. Finished with EOS_EResult %s"), ANSI_TO_TCHAR(EOS_EResult_ToString(Data->ResultCode)));
+				UE_LOG_ONLINE_SESSION(Error, TEXT("[FOnlineSessionEOS::RemovePlayerFromSession] KickMember FAILED for lobby %hs. EOS_EResult: %s. TargetUserId may still be in the lobby."), 
+					Data->LobbyId, ANSI_TO_TCHAR(EOS_EResult_ToString(Data->ResultCode)));
 			}
 		};
 
@@ -4018,6 +4129,17 @@ uint32 FOnlineSessionEOS::CreateLobbySession(int32 HostingPlayerNum, FNamedOnlin
 	CreateLobbyOptions.PermissionLevel = GetLobbyPermissionLevelFromSessionSettings(Session->SessionSettings);
 	CreateLobbyOptions.bPresenceEnabled = Session->SessionSettings.bUsesPresence;
 	CreateLobbyOptions.bAllowInvites = Session->SessionSettings.bAllowInvites;
+	
+	// Log invite setting for debugging
+	if (!CreateLobbyOptions.bAllowInvites)
+	{
+		UE_LOG_ONLINE_SESSION(Verbose, TEXT("[FOnlineSessionEOS::CreateLobbySession] bAllowInvites is false. Social overlay invites will not work for this lobby."));
+	}
+	else
+	{
+		UE_LOG_ONLINE_SESSION(Verbose, TEXT("[FOnlineSessionEOS::CreateLobbySession] bAllowInvites is true. Social overlay invites are enabled."));
+	}
+	
 	CreateLobbyOptions.BucketId = BucketIdAnsi;
 	CreateLobbyOptions.bDisableHostMigration = !bUseHostMigration;
 #if WITH_EOS_RTC
@@ -4287,7 +4409,11 @@ void FOnlineSessionEOS::SetLobbyAttributes(EOS_HLobbyModification LobbyModificat
 	check(Session != nullptr);
 
 	// The first will let us find it on session searches
-	const FString SearchPresence(TEXT("PRESENCESEARCH"));
+#if ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 5
+	const FString SearchPresence("PRESENCESEARCH");
+#else
+	const FString SearchPresence(SEARCH_PRESENCE.ToString());
+#endif
 	const FLobbyAttributeOptions SearchPresenceAttribute(TCHAR_TO_UTF8(*SearchPresence), true);
 	AddLobbyAttribute(LobbyModificationHandle, &SearchPresenceAttribute);
 

@@ -11,6 +11,7 @@
 #endif
 #include "Interfaces/OnlineStoreInterfaceV2.h"
 #include "Interfaces/OnlinePurchaseInterface.h"
+#include "OnlineError.h"
 #include "OnlineSubsystemEOSTypes.h"
 
 #if WITH_EOS_SDK
@@ -39,6 +40,9 @@ public:
 
 // Begin IOnlinePurchase
 	virtual bool IsAllowedToPurchase(const FUniqueNetId& UserId) override { return true; }
+#if ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8
+	virtual bool IsAllowedToPurchase(const FUniqueNetId& UserId, FOnlineError& OutError) override { OutError = FOnlineError(EOnlineErrorResult::Success); return true; }
+#endif
 	virtual void Checkout(const FUniqueNetId& UserId, const FPurchaseCheckoutRequest& CheckoutRequest, const FOnPurchaseCheckoutComplete& Delegate) override;
 #if ENGINE_MAJOR_VERSION == 5
 	virtual void Checkout(const FUniqueNetId& UserId, const FPurchaseCheckoutRequest& CheckoutRequest, const FOnPurchaseReceiptlessCheckoutComplete& Delegate) override;

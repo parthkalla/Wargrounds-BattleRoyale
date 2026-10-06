@@ -1,7 +1,8 @@
-﻿// Copyright (c) 2025 Asrock Studios. All Rights Reserved.
+// Copyright (c) 2026 Asrock Studios. All Rights Reserved.
 
 #include "EpicOnlineServicesKitV2.h"
 
+#include "EOKLicenseManager.h"
 #include "Misc/Paths.h"
 #include "Misc/FileHelper.h"
 #include "Misc/ConfigCacheIni.h"
@@ -14,6 +15,13 @@
 DEFINE_LOG_CATEGORY(LogEpicOnlineServicesKitV2);
 void FEpicOnlineServicesKitV2Module::StartupModule()
 {
+    FEOKLicenseManager::Get().Initialize();
+
+    if (!FEOKLicenseManager::Get().IsLicensed())
+    {
+        UE_LOG(LogEpicOnlineServicesKitV2, Warning, TEXT("%s"), *FEOKLicenseManager::Get().GetStatusText().ToString());
+    }
+
     ConfigureOnlineSubsystemEOK();
 #if WITH_EDITOR && ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 3
     //Special love and respect to Redpoint Dev but this had to be added as a warning and you know why 🙏
@@ -268,7 +276,7 @@ void FEpicOnlineServicesKitV2Module::ConfigureDedicatedServerConfigEOK()
 
 void FEpicOnlineServicesKitV2Module::ShutdownModule()
 {
-    
+    FEOKLicenseManager::Get().Shutdown();
 }
 
 #undef LOCTEXT_NAMESPACE

@@ -1,10 +1,10 @@
 #pragma once
 
-#include "Vehicles/BR_VehicleBase.h"
+#include "Vehicles/BR_Aircraft.h"
 #include "BR_VehicleFighterJet.generated.h"
 
 UCLASS(Blueprintable)
-class BATTLEROYALEFRAMEWORK_API ABR_Vehicle_FighterJet : public ABR_VehicleBase
+class BATTLEROYALEFRAMEWORK_API ABR_Vehicle_FighterJet : public ABR_Aircraft
 {
 	GENERATED_BODY()
 public:

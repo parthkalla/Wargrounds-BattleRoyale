@@ -42,7 +42,7 @@ public:
 	int32 AlivePlayerCount = 0;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "BattleRoyale|GameState")
-	EBR_TeamSize TeamSize = EBR_TeamSize::Solo;
+	EBR_TeamSize TeamSize = EBR_TeamSize::Squad;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "BattleRoyale|GameState")
 	EBR_GameModeType GameModeType = EBR_GameModeType::Classic;

@@ -7,6 +7,7 @@
 #include "OnlineSubsystemEOS.h"
 #include "OnlineSubsystemEOSTypes.h"
 #include "EOKSettings.h"
+#include "EOKLicenseManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Features/IModularFeature.h"
@@ -56,6 +57,16 @@ void FOnlineSubsystemEOKModule::StartupModule()
 {
 	if (IsRunningCommandlet())
 	{
+		return;
+	}
+
+	if (!FEOKLicenseManager::Get().EnsureLicensed())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("OnlineSubsystemEOK disabled: %s"), *FEOKLicenseManager::Get().GetStatusText().ToString());
+#if WITH_EDITOR
+		FCoreDelegates::OnPostEngineInit.AddRaw(this, &FOnlineSubsystemEOKModule::OnPostEngineInit);
+		FCoreDelegates::OnPreExit.AddRaw(this, &FOnlineSubsystemEOKModule::OnPreExit);
+#endif
 		return;
 	}
 
@@ -125,14 +136,20 @@ void FOnlineSubsystemEOKModule::ShutdownModule()
 #endif
 
 #if WITH_EOS_SDK
-	FOnlineSubsystemEOS::ModuleShutdown();
+	if (EOSFactory)
+	{
+		FOnlineSubsystemEOS::ModuleShutdown();
+	}
 #endif
 
-	FOnlineSubsystemModule& OSS = FModuleManager::GetModuleChecked<FOnlineSubsystemModule>("OnlineSubsystem");
-	OSS.UnregisterPlatformService("EOK");
+	if (EOSFactory)
+	{
+		FOnlineSubsystemModule& OSS = FModuleManager::GetModuleChecked<FOnlineSubsystemModule>("OnlineSubsystem");
+		OSS.UnregisterPlatformService("EOK");
 
-	delete EOSFactory;
-	EOSFactory = nullptr;
+		delete EOSFactory;
+		EOSFactory = nullptr;
+	}
 
 	TLazySingleton<FUniqueNetIdEOSRegistry>::TearDown();
 }

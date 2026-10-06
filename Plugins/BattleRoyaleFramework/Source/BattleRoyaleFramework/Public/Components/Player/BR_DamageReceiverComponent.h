@@ -21,6 +21,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "BattleRoyale|Damage")
 	void ReceiveDamage(float DamageAmount, const FVector& DamageDirection, bool bCanRevive = true);
 
+	/** Server: restores health, never above Cap (or MaxHealth). */
+	UFUNCTION(BlueprintCallable, Category = "BattleRoyale|Damage")
+	void Heal(float Amount, float Cap = 100.f);
+
 	UFUNCTION(BlueprintCallable, Category = "BattleRoyale|Damage")
 	void StartRevive();
 
@@ -35,6 +39,13 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "BattleRoyale|Damage")
 	float GetShield() const { return Shield; }
+
+	/** Server: remembers who hit us last (kill credit, bot reactions). */
+	void NoteAttacker(APawn* Attacker);
+	APawn* GetLastAttacker() const { return LastAttacker.Get(); }
+	double GetLastDamageTime() const { return LastDamageTime; }
+	/** Killer credit: the last attacker if they hit within the last few seconds. */
+	APlayerState* GetKillerState() const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "BattleRoyale|Damage")
 	float MaxHealth = 100.0f;
@@ -63,8 +74,22 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "BattleRoyale|Damage")
 	FBRDamagedSignature OnDamaged;
 
+	/** Seconds a knocked player lasts before bleeding out unless a revive is in progress. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "BattleRoyale|Damage")
+	float BleedOutTime = 30.0f;
+
 protected:
 	void ApplyDamageInternal(float DamageAmount, bool bCanRevive);
+	/** Server: true when a living, standing teammate could come and revive us. */
+	bool HasReviver() const;
+	void Eliminate();
+	void BleedOut();
+
+	FTimerHandle BleedOutTimer;
+
+	TWeakObjectPtr<APawn> LastAttacker;
+	double LastAttackerTime = -100.0;
+	double LastDamageTime = -100.0;
 
 	UFUNCTION() void OnRep_Health();
 	UFUNCTION() void OnRep_Shield();

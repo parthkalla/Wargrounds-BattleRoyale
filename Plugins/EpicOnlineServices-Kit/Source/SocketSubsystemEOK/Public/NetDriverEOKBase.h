@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Runtime/Launch/Resources/Version.h"
 #include "IpNetDriver.h"
 #include "OnlineBeacon.h"
 #include "NetDriverEOKBase.generated.h"

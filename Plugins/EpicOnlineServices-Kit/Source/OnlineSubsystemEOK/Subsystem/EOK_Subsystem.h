@@ -1,8 +1,9 @@
-﻿// Copyright (c) 2025 Asrock Studios. All Rights Reserved.
+// Copyright (c) 2026 Asrock Studios. All Rights Reserved.
 
 
 #pragma once
 #include "CoreMinimal.h"
+#include "Runtime/Launch/Resources/Version.h"
 #include "FindSessionsCallbackProxy.h"
 #include "OnlineLeaderboardsEOS.h"
 #include "Interfaces/OnlineSessionInterface.h"

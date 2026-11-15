@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "Shared/BR_Enums.h"
 #include "BR_PartySubsystem.generated.h"
 
 class FOnlineSessionSearchResult;
@@ -15,6 +16,37 @@ enum class EBR_OnlineLoginState : uint8
 	LoggingIn,
 	LoggedIn,
 	Failed
+};
+
+UENUM(BlueprintType)
+enum class EBR_LobbyPerspective : uint8
+{
+	TPP UMETA(DisplayName = "Third Person"),
+	FPP UMETA(DisplayName = "First Person")
+};
+
+USTRUCT(BlueprintType)
+struct FBR_LobbySettings
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Royale|Lobby")
+	EBR_TeamSize TeamSize = EBR_TeamSize::Squad;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Royale|Lobby")
+	FString MapId = TEXT("WargroundsIsland");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Royale|Lobby")
+	FString MapPath = TEXT("/Game/maps/Level_Battle");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Royale|Lobby")
+	EBR_LobbyPerspective Perspective = EBR_LobbyPerspective::TPP;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Royale|Lobby")
+	int32 MaxPartySize = 5;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle Royale|Lobby")
+	bool bCrossplay = true;
 };
 
 USTRUCT(BlueprintType)
@@ -65,6 +97,23 @@ public:
 	FString GetDisplayName() const;
 	UFUNCTION(BlueprintPure, Category = "Battle Royale|Online")
 	FString GetStatusLine() const;
+	UFUNCTION(BlueprintPure, Category = "Battle Royale|Online")
+	FString GetActiveProviderName() const;
+	UFUNCTION(BlueprintPure, Category = "Battle Royale|Online")
+	bool IsCrossplayReady() const;
+
+	UFUNCTION(BlueprintPure, Category = "Battle Royale|Lobby")
+	FBR_LobbySettings GetLobbySettings() const { return LobbySettings; }
+	UFUNCTION(BlueprintCallable, Category = "Battle Royale|Lobby")
+	void SetTeamSize(EBR_TeamSize TeamSize);
+	UFUNCTION(BlueprintCallable, Category = "Battle Royale|Lobby")
+	void SetMap(const FString& MapId, const FString& MapPath);
+	UFUNCTION(BlueprintCallable, Category = "Battle Royale|Lobby")
+	void SetPerspective(EBR_LobbyPerspective Perspective);
+	UFUNCTION(BlueprintCallable, Category = "Battle Royale|Lobby")
+	void SetCrossplayEnabled(bool bEnabled);
+	UFUNCTION(BlueprintPure, Category = "Battle Royale|Lobby")
+	TArray<FString> GetSupportedMapIds() const;
 
 	UFUNCTION(BlueprintPure, Category = "Battle Royale|Online")
 	const TArray<FBR_Friend>& GetFriends() const { return Friends; }
@@ -130,6 +179,7 @@ private:
 	bool bMicOn = true;
 	bool bSpeakerOn = true;
 	bool bAutoFill = true;
+	FBR_LobbySettings LobbySettings;
 	float VoiceTimer = 0.f;
 	int32 VoicePlayers = -1;
 };

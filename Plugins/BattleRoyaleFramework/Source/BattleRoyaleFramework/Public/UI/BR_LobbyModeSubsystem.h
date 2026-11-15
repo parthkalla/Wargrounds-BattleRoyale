@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Online/BR_PartySubsystem.h"
 #include "BR_LobbyModeSubsystem.generated.h"
 
 class UUserWidget;
@@ -33,6 +34,12 @@ public:
 	void PickStrike();
 	UFUNCTION()
 	void StartMatch();
+	UFUNCTION(BlueprintCallable, Category = "Battle Royale|Lobby")
+	void PickFPP();
+	UFUNCTION(BlueprintCallable, Category = "Battle Royale|Lobby")
+	void PickTPP();
+	UFUNCTION(BlueprintCallable, Category = "Battle Royale|Lobby")
+	void SetMapPath(const FString& MapPath);
 
 	/** Team mode 0-4 in BR_TeamSizeOrder. */
 	void Pick(int32 Index);

@@ -7,6 +7,7 @@
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
 #include "Components/Match/BR_TeamManagerComponent.h"
+#include "Online/BR_PartySubsystem.h"
 #include "Engine/BlueprintGeneratedClass.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -334,7 +335,15 @@ void UBR_LobbyModeSubsystem::HideOtherModes(UUserWidget* Lobby)
 
 void UBR_LobbyModeSubsystem::Pick(int32 Index)
 {
-	UBR_TeamManagerComponent::SetTeamModeOverride(BR_TeamSizeOrder[FMath::Clamp(Index, 0, BRLobby::NumModes - 1)]);
+	const EBR_TeamSize Selected = BR_TeamSizeOrder[FMath::Clamp(Index, 0, BRLobby::NumModes - 1)];
+	UBR_TeamManagerComponent::SetTeamModeOverride(Selected);
+	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
+	{
+		if (UBR_PartySubsystem* Party = GI->GetSubsystem<UBR_PartySubsystem>())
+		{
+			Party->SetTeamSize(Selected);
+		}
+	}
 	RefreshCards();
 }
 
@@ -362,6 +371,40 @@ void UBR_LobbyModeSubsystem::PickTrio() { Pick(2); }
 void UBR_LobbyModeSubsystem::PickSquad() { Pick(3); }
 void UBR_LobbyModeSubsystem::PickStrike() { Pick(4); }
 
+void UBR_LobbyModeSubsystem::PickFPP()
+{
+	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
+	{
+		if (UBR_PartySubsystem* Party = GI->GetSubsystem<UBR_PartySubsystem>())
+		{
+			Party->SetPerspective(EBR_LobbyPerspective::FPP);
+		}
+	}
+}
+
+void UBR_LobbyModeSubsystem::PickTPP()
+{
+	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
+	{
+		if (UBR_PartySubsystem* Party = GI->GetSubsystem<UBR_PartySubsystem>())
+		{
+			Party->SetPerspective(EBR_LobbyPerspective::TPP);
+		}
+	}
+}
+
+void UBR_LobbyModeSubsystem::SetMapPath(const FString& MapPath)
+{
+	BattleMap = MapPath;
+	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
+	{
+		if (UBR_PartySubsystem* Party = GI->GetSubsystem<UBR_PartySubsystem>())
+		{
+			Party->SetMap(FPaths::GetBaseFilename(MapPath), MapPath);
+		}
+	}
+}
+
 void UBR_LobbyModeSubsystem::StartMatch()
 {
 	UWorld* World = GetWorld();
@@ -370,6 +413,20 @@ void UBR_LobbyModeSubsystem::StartMatch()
 		return;
 	}
 	Pick(BRLobby::CurrentIndex());
+	if (UGameInstance* GI = World->GetGameInstance())
+	{
+		if (UBR_PartySubsystem* Party = GI->GetSubsystem<UBR_PartySubsystem>())
+		{
+			const FBR_LobbySettings Settings = Party->GetLobbySettings();
+			if (!Settings.MapPath.IsEmpty())
+			{
+				BattleMap = Settings.MapPath;
+			}
+			const FString Perspective = Settings.Perspective == EBR_LobbyPerspective::FPP ? TEXT("FPP") : TEXT("TPP");
+			BattleMap += FString::Printf(TEXT("?BRTeamSize=%d&BRMapId=%s&BRPerspective=%s&BRProvider=%s"),
+				BR_GetTeamRosterSize(Settings.TeamSize), *Settings.MapId, *Perspective, *Party->GetActiveProviderName());
+		}
+	}
 	if (APlayerController* PC = World->GetFirstPlayerController())
 	{
 		PC->SetInputMode(FInputModeGameOnly());
@@ -379,7 +436,7 @@ void UBR_LobbyModeSubsystem::StartMatch()
 	if (World->GetNetMode() == NM_ListenServer)
 	{
 		BRLoadingScreen::ShowNow();
-		World->ServerTravel(BattleMap + TEXT("?listen"));
+		World->ServerTravel(BattleMap + TEXT("&listen"));
 	}
 	else
 	{

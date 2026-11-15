@@ -75,6 +75,18 @@ void UBR_PartySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	GConfig->GetBool(BRParty::Section, TEXT("Mic"), bMicOn, GGameUserSettingsIni);
 	GConfig->GetBool(BRParty::Section, TEXT("Speaker"), bSpeakerOn, GGameUserSettingsIni);
 	GConfig->GetBool(BRParty::Section, TEXT("AutoFill"), bAutoFill, GGameUserSettingsIni);
+	GConfig->GetString(BRParty::Section, TEXT("MapId"), LobbySettings.MapId, GGameUserSettingsIni);
+	GConfig->GetString(BRParty::Section, TEXT("MapPath"), LobbySettings.MapPath, GGameUserSettingsIni);
+	int32 SavedTeamSize = static_cast<int32>(LobbySettings.TeamSize);
+	GConfig->GetInt(BRParty::Section, TEXT("TeamSize"), SavedTeamSize, GGameUserSettingsIni);
+	if (SavedTeamSize >= 0 && SavedTeamSize < UE_ARRAY_COUNT(BR_TeamSizeOrder))
+	{
+		LobbySettings.TeamSize = BR_TeamSizeOrder[SavedTeamSize];
+	}
+	int32 SavedPerspective = static_cast<int32>(LobbySettings.Perspective);
+	GConfig->GetInt(BRParty::Section, TEXT("Perspective"), SavedPerspective, GGameUserSettingsIni);
+	LobbySettings.Perspective = SavedPerspective == static_cast<int32>(EBR_LobbyPerspective::FPP) ? EBR_LobbyPerspective::FPP : EBR_LobbyPerspective::TPP;
+	GConfig->GetBool(BRParty::Section, TEXT("Crossplay"), LobbySettings.bCrossplay, GGameUserSettingsIni);
 	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UBR_PartySubsystem::Tick), 0.25f);
 }
 
@@ -157,7 +169,48 @@ void UBR_PartySubsystem::SaveSettings() const
 	GConfig->SetBool(BRParty::Section, TEXT("Mic"), bMicOn, GGameUserSettingsIni);
 	GConfig->SetBool(BRParty::Section, TEXT("Speaker"), bSpeakerOn, GGameUserSettingsIni);
 	GConfig->SetBool(BRParty::Section, TEXT("AutoFill"), bAutoFill, GGameUserSettingsIni);
+	GConfig->SetString(BRParty::Section, TEXT("MapId"), *LobbySettings.MapId, GGameUserSettingsIni);
+	GConfig->SetString(BRParty::Section, TEXT("MapPath"), *LobbySettings.MapPath, GGameUserSettingsIni);
+	GConfig->SetInt(BRParty::Section, TEXT("TeamSize"), static_cast<int32>(LobbySettings.TeamSize), GGameUserSettingsIni);
+	GConfig->SetInt(BRParty::Section, TEXT("Perspective"), static_cast<int32>(LobbySettings.Perspective), GGameUserSettingsIni);
+	GConfig->SetBool(BRParty::Section, TEXT("Crossplay"), LobbySettings.bCrossplay, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void UBR_PartySubsystem::SetTeamSize(EBR_TeamSize TeamSize)
+{
+	LobbySettings.TeamSize = TeamSize;
+	SaveSettings();
+}
+
+void UBR_PartySubsystem::SetMap(const FString& MapId, const FString& MapPath)
+{
+	if (!MapId.IsEmpty())
+	{
+		LobbySettings.MapId = MapId;
+	}
+	if (!MapPath.IsEmpty())
+	{
+		LobbySettings.MapPath = MapPath;
+	}
+	SaveSettings();
+}
+
+void UBR_PartySubsystem::SetPerspective(EBR_LobbyPerspective Perspective)
+{
+	LobbySettings.Perspective = Perspective;
+	SaveSettings();
+}
+
+void UBR_PartySubsystem::SetCrossplayEnabled(bool bEnabled)
+{
+	LobbySettings.bCrossplay = bEnabled;
+	SaveSettings();
+}
+
+TArray<FString> UBR_PartySubsystem::GetSupportedMapIds() const
+{
+	return { TEXT("WargroundsIsland"), TEXT("Dune"), TEXT("Frostpeak"), TEXT("NightOps") };
 }
 
 void UBR_PartySubsystem::SetMicOn(bool bOn)
@@ -231,7 +284,7 @@ void UBR_PartySubsystem::Login()
 	if (!Id)
 	{
 		LoginState = EBR_OnlineLoginState::Failed;
-		LastError = TEXT("EOS not available");
+		LastError = TEXT("No online subsystem available");
 		return;
 	}
 	if (Id->GetLoginStatus(0) == ELoginStatus::LoggedIn)
@@ -240,7 +293,7 @@ void UBR_PartySubsystem::Login()
 		return;
 	}
 	LoginState = EBR_OnlineLoginState::LoggingIn;
-	UE_LOG(LogBRParty, Display, TEXT("BR party: Epic login (saved login first, then the Epic account page)"));
+	UE_LOG(LogBRParty, Display, TEXT("BR party: %s login (credentials are read from the active online subsystem config)"), *GetActiveProviderName());
 	Id->AutoLogin(0);
 }
 
@@ -280,6 +333,20 @@ FString UBR_PartySubsystem::GetStatusLine() const
 	case EBR_OnlineLoginState::Failed: return TEXT("OFFLINE");
 	default: return TEXT("OFFLINE");
 	}
+}
+
+FString UBR_PartySubsystem::GetActiveProviderName() const
+{
+	const FName Provider = FBROnlineProvider::GetActiveName();
+	return Provider.IsNone() ? FString(TEXT("NONE")) : Provider.ToString();
+}
+
+bool UBR_PartySubsystem::IsCrossplayReady() const
+{
+	return LobbySettings.bCrossplay && LoginState == EBR_OnlineLoginState::LoggedIn
+		&& (GetActiveProviderName().Equals(TEXT("EOK"), ESearchCase::IgnoreCase)
+			|| GetActiveProviderName().Equals(TEXT("EOS"), ESearchCase::IgnoreCase)
+			|| GetActiveProviderName().Equals(TEXT("EOSPlus"), ESearchCase::IgnoreCase));
 }
 
 void UBR_PartySubsystem::RefreshFriends()
@@ -385,6 +452,12 @@ void UBR_PartySubsystem::EnsureSession()
 	Settings.bUseLobbiesVoiceChatIfAvailable = true;
 	Settings.bIsLANMatch = false;
 	Settings.Set(SEARCH_KEYWORDS, FString(TEXT("WargroundsParty")), EOnlineDataAdvertisementType::ViaOnlineService);
+	Settings.Set(FName(TEXT("BR_TeamSize")), static_cast<int32>(BR_GetTeamRosterSize(LobbySettings.TeamSize)), EOnlineDataAdvertisementType::ViaOnlineService);
+	Settings.Set(FName(TEXT("BR_MapId")), LobbySettings.MapId, EOnlineDataAdvertisementType::ViaOnlineService);
+	Settings.Set(FName(TEXT("BR_MapPath")), LobbySettings.MapPath, EOnlineDataAdvertisementType::ViaOnlineService);
+	Settings.Set(FName(TEXT("BR_Perspective")), LobbySettings.Perspective == EBR_LobbyPerspective::FPP ? FString(TEXT("FPP")) : FString(TEXT("TPP")), EOnlineDataAdvertisementType::ViaOnlineService);
+	Settings.Set(FName(TEXT("BR_Crossplay")), LobbySettings.bCrossplay, EOnlineDataAdvertisementType::ViaOnlineService);
+	Settings.Set(FName(TEXT("BR_Provider")), GetActiveProviderName(), EOnlineDataAdvertisementType::ViaOnlineService);
 	bCreatingSession = true;
 	UE_LOG(LogBRParty, Display, TEXT("BR party: creating party lobby"));
 	if (!S->CreateSession(*User, BRParty::Session, Settings))

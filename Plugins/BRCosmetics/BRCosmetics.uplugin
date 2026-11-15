@@ -1,0 +1,18 @@
+{
+	"FileVersion": 3,
+	"Version": 3,
+	"VersionName": "3.0.0",
+	"FriendlyName": "BRCosmetics",
+	"Description": "BRCosmetics Content Plugin",
+	"Category": "Fortnite Porting",
+	"CreatedBy": "Fortnite Porting",
+	"CreatedByURL": "https://github.com/h4lfheart/FortnitePorting",
+	"DocsURL": "",
+	"MarketplaceURL": "",
+	"SupportURL": "",
+	"EngineVersion": "5.8.0",
+	"CanContainContent": true,
+	"IsBetaVersion": false,
+	"IsExperimentalVersion": false,
+	"Installed": false
+}

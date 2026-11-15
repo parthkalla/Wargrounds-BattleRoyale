@@ -1,8 +1,8 @@
 {
 	"FileVersion": 3,
 	"EngineAssociation": "5.8",
-	"Category": "",
-	"Description": "PUBG Clone using Battle Royale Framework, ALS and FPS animation assets.",
+	"Category": "Games",
+	"Description": "Wargrounds Battle Royale using BattleRoyaleFramework, ALS and FPS animation assets.",
 	"Modules": [
 		{
 			"Name": "DEFINITIVEFPSKIT",

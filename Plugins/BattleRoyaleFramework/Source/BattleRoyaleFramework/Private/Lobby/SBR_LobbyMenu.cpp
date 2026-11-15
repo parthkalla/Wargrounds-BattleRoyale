@@ -171,6 +171,9 @@ void SBR_LobbyMenu::Construct(const FArguments& InArgs)
 			+ SWidgetSwitcher::Slot()[MakePlayTab()]
 			+ SWidgetSwitcher::Slot()[MakeCharacterTab()]
 			+ SWidgetSwitcher::Slot()[MakeSettingsTab()]
+			+ SWidgetSwitcher::Slot()[MakeInventoryTab()]
+			+ SWidgetSwitcher::Slot()[MakeShopTab()]
+			+ SWidgetSwitcher::Slot()[MakeCratesTab()]
 		]
 		+ SOverlay::Slot()[MakeTopBar()]
 		+ SOverlay::Slot().VAlign(VAlign_Bottom)[MakeBottomNav()]
@@ -723,7 +726,7 @@ TSharedRef<SWidget> SBR_LobbyMenu::MakeTopBar()
 					]
 					+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 8.f, 0.f)
 					[
-						Pill(FText::FromString(TEXT("CRATES")), nullptr, [this]() { ShowToast(TEXT("CRATES  -  COMING SOON")); }, 94.f, 58.f, 12)
+						Pill(FText::FromString(TEXT("CRATES")), [this]() { return Tab == 6; }, [this]() { SetTab(6); }, 94.f, 58.f, 12)
 					]
 					+ SHorizontalBox::Slot().AutoWidth()
 					[
@@ -955,9 +958,9 @@ TSharedRef<SWidget> SBR_LobbyMenu::MakeBottomNav()
 			+ SHorizontalBox::Slot().AutoWidth()[MainTab(1, TEXT("CAREER"), -1)]
 			+ SHorizontalBox::Slot().AutoWidth()[MainTab(2, TEXT("SEASON"), -1)]
 			+ SHorizontalBox::Slot().AutoWidth()[MainTab(3, TEXT("CUSTOMIZE"), 1)]
-			+ SHorizontalBox::Slot().AutoWidth()[MainTab(4, TEXT("WORKSHOP"), -1)]
-			+ SHorizontalBox::Slot().AutoWidth()[MainTab(5, TEXT("STORE"), -1)]
-			+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 24.f, 0.f)[MainTab(6, TEXT("INVENTORY"), -1)]
+			+ SHorizontalBox::Slot().AutoWidth()[MainTab(4, TEXT("CRATES"), 6)]
+			+ SHorizontalBox::Slot().AutoWidth()[MainTab(5, TEXT("SHOP"), 5)]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 24.f, 0.f)[MainTab(6, TEXT("INVENTORY"), 4)]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(0.f, 0.f, 18.f, 0.f)
 			[
 				Pill(FText::FromString(TEXT("CHAT")), [this]() { return bChat; }, [this]() { OpenChat(!bChat); }, 92.f, 44.f, 12)
@@ -1422,6 +1425,144 @@ TSharedRef<SWidget> SBR_LobbyMenu::MakeCharacterTab()
 				Pill(FText::FromString(TEXT("\x203A")), nullptr, [this]() { CycleSkin(1); }, 72.f, 72.f, 28)
 			]
 		];
+}
+
+TSharedRef<SWidget> SBR_LobbyMenu::MakeInventoryTab()
+{
+	using namespace BRLobbyUI;
+	const FString Items[] = { TEXT("RECON HELMET"), TEXT("IRON HARBOR VEST"), TEXT("WARGROUNDS PACK"), TEXT("TACTICAL GLOVES") };
+	const FString Rarities[] = { TEXT("EPIC"), TEXT("LEGENDARY"), TEXT("RARE"), TEXT("COMMON") };
+	const FLinearColor RarityColors[] = { Gold, FLinearColor(0.9f, 0.25f, 1.f), Blue, Dim };
+	TSharedRef<SHorizontalBox> Cards = SNew(SHorizontalBox);
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Items); ++i)
+	{
+		Cards->AddSlot().FillWidth(1.f).Padding(0.f, 0.f, i == UE_ARRAY_COUNT(Items) - 1 ? 0.f : 12.f, 0.f)
+		[
+			SNew(SBorder).BorderImage(Round(12.f)).BorderBackgroundColor_Lambda([this, i]()
+			{
+				return SelectedInventoryItem == i ? FLinearColor(0.12f, 0.15f, 0.21f, 0.98f) : Glass;
+			}).Padding(12.f)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SBox).HeightOverride(190.f)
+					[
+						SNew(SOverlay)
+						+ SOverlay::Slot()[SNew(SBorder).BorderImage(Round(8.f)).BorderBackgroundColor(FLinearColor(0.06f, 0.08f, 0.12f, 1.f))]
+						+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+						[
+							SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("ITEM %02d"), i + 1))).Font(Font("Bold", 26, 120)).ColorAndOpacity(RarityColors[i])
+						]
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 12.f, 0.f, 0.f)
+				[
+					SNew(STextBlock).Text(FText::FromString(Items[i])).Font(Font("Bold", 16, 80)).ColorAndOpacity(FLinearColor::White)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 12.f)
+				[
+					SNew(STextBlock).Text(FText::FromString(Rarities[i])).Font(Font("Bold", 11, 180)).ColorAndOpacity(RarityColors[i])
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					Pill(FText::FromString(TEXT("EQUIP")), [this, i]() { return SelectedInventoryItem == i; }, [this, i, ItemName = Items[i]]()
+					{
+						SelectedInventoryItem = i;
+						if (ABR_LobbyScene* Scene = Owner.IsValid() ? Owner->GetScene() : nullptr)
+						{
+							Scene->SetPlayerSkin(i);
+						}
+						ShowToast(FString::Printf(TEXT("%s  EQUIPPED"), *ItemName));
+					}, 150.f, 42.f, 13)
+				]
+			]
+		];
+	}
+	return SNew(SOverlay)
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(30.f, 165.f, 0.f, 0.f)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("INVENTORY"))).Font(Font("Bold", 30, 280)).ColorAndOpacity(FLinearColor::White)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[SNew(STextBlock).Text(FText::FromString(TEXT("LOADOUT  /  OUTFITS  /  EQUIPMENT"))).Font(Font("Bold", 12, 220)).ColorAndOpacity(Gold)]
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.f, 60.f, 0.f, 20.f)
+		[
+			SNew(SBorder).BorderImage(Round(16.f)).BorderBackgroundColor(FLinearColor(0.02f, 0.025f, 0.04f, 0.84f)).Padding(22.f)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 16.f)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1.f)[SNew(STextBlock).Text(FText::FromString(TEXT("MY ITEMS"))).Font(Font("Bold", 16, 180)).ColorAndOpacity(FLinearColor::White)]
+					+ SHorizontalBox::Slot().AutoWidth()[SNew(STextBlock).Text(FText::FromString(TEXT("FILTER  ALL  -  24 ITEMS"))).Font(Font("Bold", 11, 150)).ColorAndOpacity(Dim)]
+				]
+				+ SVerticalBox::Slot().AutoHeight()[Cards]
+			]
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, 170.f, 32.f, 0.f)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text_Lambda([this]() { return FText::FromString(FString::Printf(TEXT("BP  %d"), BattlePointsBalance)); }).Font(Font("Bold", 18, 100)).ColorAndOpacity(BRLobbyUI::Gold)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[SNew(STextBlock).Text_Lambda([this]() { return FText::FromString(FString::Printf(TEXT("GOLD  %d"), GoldBalance)); }).Font(Font("Bold", 15, 100)).ColorAndOpacity(BRLobbyUI::Blue)]
+		];
+}
+
+TSharedRef<SWidget> SBR_LobbyMenu::MakeShopTab()
+{
+	using namespace BRLobbyUI;
+	const FString Offers[] = { TEXT("STARTER CRATE"), TEXT("HARBOR OPERATOR"), TEXT("WEAPON FINISH") };
+	const int32 Prices[] = { 300, 800, 1200 };
+	TSharedRef<SHorizontalBox> Cards = SNew(SHorizontalBox);
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Offers); ++i)
+	{
+		Cards->AddSlot().FillWidth(1.f).Padding(0.f, 0.f, i == UE_ARRAY_COUNT(Offers) - 1 ? 0.f : 16.f, 0.f)
+		[
+			SNew(SBorder).BorderImage(Round(14.f)).BorderBackgroundColor(Glass).Padding(16.f)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(220.f)[SNew(SBorder).BorderImage(Round(10.f)).BorderBackgroundColor(FLinearColor(0.08f, 0.1f, 0.15f, 1.f)).HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("OFFER %02d"), i + 1))).Font(Font("Bold", 28, 120)).ColorAndOpacity(i == 1 ? Gold : Blue)]]]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)[SNew(STextBlock).Text(FText::FromString(Offers[i])).Font(Font("Bold", 18, 80)).ColorAndOpacity(FLinearColor::White)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 14.f)[SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("%d GOLD - LIMITED OFFER"), Prices[i]))).Font(Font("Bold", 11, 150)).ColorAndOpacity(Gold)]
+				+ SVerticalBox::Slot().AutoHeight()[Pill(FText::FromString(TEXT("PURCHASE")), [this, Price = Prices[i]]() { return GoldBalance >= Price; }, [this, Price = Prices[i], Offer = Offers[i]]()
+				{
+					if (GoldBalance >= Price) { GoldBalance -= Price; ShowToast(FString::Printf(TEXT("PURCHASED  %s"), *Offer)); }
+					else { ShowToast(TEXT("NOT ENOUGH GOLD")); }
+				}, 180.f, 44.f, 13)]
+			]
+		];
+	}
+	return SNew(SOverlay)
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(30.f, 165.f, 0.f, 0.f)[SNew(SVerticalBox)+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("SHOP"))).Font(Font("Bold", 30, 280)).ColorAndOpacity(FLinearColor::White)]+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[SNew(STextBlock).Text(FText::FromString(TEXT("DAILY OFFERS  /  COSMETICS  /  CRATE DROPS"))).Font(Font("Bold", 12, 220)).ColorAndOpacity(Gold)]]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.f, 70.f, 0.f, 0.f)[SNew(SBorder).BorderImage(Round(16.f)).BorderBackgroundColor(FLinearColor(0.02f, 0.025f, 0.04f, 0.84f)).Padding(22.f)[Cards]];
+}
+
+TSharedRef<SWidget> SBR_LobbyMenu::MakeCratesTab()
+{
+	using namespace BRLobbyUI;
+	const FString Crates[] = { TEXT("IRON HARBOR CRATE"), TEXT("TACTICAL CRATE"), TEXT("SEASON 1 CRATE") };
+	TSharedRef<SHorizontalBox> Cards = SNew(SHorizontalBox);
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Crates); ++i)
+	{
+		Cards->AddSlot().FillWidth(1.f).Padding(0.f, 0.f, i == UE_ARRAY_COUNT(Crates) - 1 ? 0.f : 16.f, 0.f)
+		[
+			SNew(SBorder).BorderImage(Round(14.f)).BorderBackgroundColor(Glass).Padding(16.f)
+			[
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(220.f)[SNew(SBorder).BorderImage(Round(10.f)).BorderBackgroundColor(FLinearColor(0.1f, 0.07f, 0.04f, 1.f)).HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("CRATE"))).Font(Font("Bold", 32, 180)).ColorAndOpacity(Gold)]]]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 6.f)[SNew(STextBlock).Text(FText::FromString(Crates[i])).Font(Font("Bold", 17, 80)).ColorAndOpacity(FLinearColor::White)]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)[SNew(STextBlock).Text(FText::FromString(TEXT("3 RANDOM REWARDS - RARE DROP CHANCE"))).Font(Font("Bold", 10, 120)).ColorAndOpacity(Dim)]
+				+ SVerticalBox::Slot().AutoHeight()[Pill(FText::FromString(TEXT("OPEN CRATE")), [this]() { return CratesOwned > 0; }, [this, Offer = Crates[i]]()
+				{
+					if (CratesOwned > 0) { --CratesOwned; ShowToast(FString::Printf(TEXT("%s OPENED - REWARDS ADDED"), *Offer)); }
+					else { ShowToast(TEXT("NO CRATES AVAILABLE")); }
+				}, 180.f, 44.f, 13)]
+			]
+		];
+	}
+	return SNew(SOverlay)
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(30.f, 165.f, 0.f, 0.f)[SNew(SVerticalBox)+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("CRATES"))).Font(Font("Bold", 30, 280)).ColorAndOpacity(FLinearColor::White)]+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[SNew(STextBlock).Text_Lambda([this]() { return FText::FromString(FString::Printf(TEXT("YOUR CRATES  %d  -  OPEN TO REVEAL REWARDS"), CratesOwned)); }).Font(Font("Bold", 12, 220)).ColorAndOpacity(Gold)]]
+		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.f, 70.f, 0.f, 0.f)[SNew(SBorder).BorderImage(Round(16.f)).BorderBackgroundColor(FLinearColor(0.02f, 0.025f, 0.04f, 0.84f)).Padding(22.f)[Cards]];
 }
 
 TSharedRef<SWidget> SBR_LobbyMenu::MakeSettingsTab()

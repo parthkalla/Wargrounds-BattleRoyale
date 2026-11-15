@@ -48,6 +48,9 @@ private:
 	TSharedRef<SWidget> MakeChatLine();
 	TSharedRef<SWidget> MakePlayTab();
 	TSharedRef<SWidget> MakeCharacterTab();
+	TSharedRef<SWidget> MakeInventoryTab();
+	TSharedRef<SWidget> MakeShopTab();
+	TSharedRef<SWidget> MakeCratesTab();
 	TSharedRef<SWidget> MakeSettingsTab();
 	TSharedRef<SWidget> MakeVoiceRow();
 	TSharedRef<SWidget> MakeChat();
@@ -109,6 +112,10 @@ private:
 	uint32 FriendsHash = 0;
 	int32 InviteCount = -1;
 	int32 ChatSeen = 0;
+	int32 SelectedInventoryItem = 0;
+	int32 CratesOwned = 3;
+	int32 BattlePointsBalance = 24580;
+	int32 GoldBalance = 1200;
 
 	struct FPlate
 	{

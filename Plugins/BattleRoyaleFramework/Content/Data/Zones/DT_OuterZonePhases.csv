@@ -1,0 +1,5 @@
+---,PhaseIndex,StartDelay,InitialRadius,TargetRadius,ShrinkDuration,DamagePerSecond,ZoneHeight,CenterRandomOffsetRadius
+Phase1,0,0.0,50000.0,25000.0,120.0,1.0,5000.0,5000.0
+Phase2,1,30.0,25000.0,12000.0,90.0,2.0,5000.0,3000.0
+Phase3,2,30.0,12000.0,5000.0,60.0,5.0,5000.0,1500.0
+Phase4,3,30.0,5000.0,0.0,45.0,10.0,5000.0,500.0

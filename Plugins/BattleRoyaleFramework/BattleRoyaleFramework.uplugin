@@ -1,0 +1,154 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0.0",
+	"FriendlyName": "Battle Royale Framework",
+	"Description": "Multiplayer Battle Royale framework: Solo/Trio/Squad, Classic/Powers/WarGrounds, replicated match flow, weapons, vehicles, zones, plus ALS locomotion content (AdvancedLocomotionV4).",
+	"Category": "Gameplay",
+	"CreatedBy": "Asrock Studios",
+	"CreatedByURL": "https://asrockstudios.in",
+	"DocsURL": "https://asrockstudios.in",
+	"SupportURL": "https://asrockstudios.in/support",
+	"EngineVersion": "5.8.0",
+	"CanContainContent": true,
+	"IsBetaVersion": true,
+	"Installed": true,
+	"Modules": [
+		{
+			"Name": "BattleRoyaleFramework",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"PlatformAllowList": [
+				"Win64",
+				"Linux",
+				"Mac",
+				"Android",
+				"IOS"
+			]
+		},
+		{
+			"Name": "BattleRoyaleFrameworkEditor",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "EpicOnlineServicesKitV2",
+			"Type": "Runtime",
+			"LoadingPhase": "PreDefault",
+			"PlatformAllowList": [ "Win64", "Android", "Mac", "Linux" ],
+			"PlatformDenyList": [ "IOS" ]
+		},
+		{
+			"Name": "EOKShared",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"PlatformAllowList": [ "Win64", "Android", "Mac", "Linux" ],
+			"PlatformDenyList": [ "IOS" ]
+		},
+		{
+			"Name": "SocketSubsystemEOK",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"PlatformAllowList": [ "Win64", "Android", "Mac", "Linux" ],
+			"PlatformDenyList": [ "IOS" ]
+		},
+		{
+			"Name": "OnlineSubsystemEOK",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"PlatformAllowList": [ "Win64", "Android", "Mac", "Linux" ],
+			"PlatformDenyList": [ "IOS" ]
+		},
+		{
+			"Name": "EOKVoiceChat",
+			"Type": "ClientOnlyNoCommandlet",
+			"LoadingPhase": "Default",
+			"PlatformAllowList": [ "Win64", "Android", "Mac", "Linux" ],
+			"PlatformDenyList": [ "IOS" ]
+		},
+		{
+			"Name": "EOKLoginMethods",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"PlatformAllowList": [ "Win64", "Android", "Mac", "Linux" ],
+			"PlatformDenyList": [ "IOS" ]
+		},
+		{
+			"Name": "EOKWeb",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"PlatformAllowList": [ "Win64", "Android", "Mac", "Linux" ],
+			"PlatformDenyList": [ "IOS" ]
+		},
+		{
+			"Name": "DiscordGame",
+			"Type": "Runtime",
+			"LoadingPhase": "PostDefault",
+			"PlatformAllowList": [ "Win64" ]
+		},
+		{
+			"Name": "SteamSubsystemKit",
+			"Type": "Runtime",
+			"LoadingPhase": "PostDefault",
+			"PlatformAllowList": [ "Win64", "Mac", "Linux" ]
+		},
+		{
+			"Name": "EOKEditor",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "SSKEditor",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "EnhancedInput",
+			"Enabled": true
+		},
+		{
+			"Name": "MotionWarping",
+			"Enabled": true
+		},
+		{
+			"Name": "Niagara",
+			"Enabled": true
+		},
+		{
+			"Name": "ChaosVehiclesPlugin",
+			"Enabled": true
+		},
+		{
+			"Name": "IKRig",
+			"Enabled": true
+		},
+		{
+			"Name": "ProceduralMeshComponent",
+			"Enabled": true
+		},
+		{
+			"Name": "OnlineSubsystem",
+			"Enabled": true
+		},
+		{
+			"Name": "OnlineSubsystemUtils",
+			"Enabled": true
+		},
+		{
+			"Name": "OnlineSubsystemSteam",
+			"Enabled": true
+		},
+		{
+			"Name": "VoiceChat",
+			"Enabled": true
+		},
+		{
+			"Name": "Synthesis",
+			"Enabled": true
+		}
+	],
+	"MarketplaceURL": "",
+	"IsExperimentalVersion": false
+}

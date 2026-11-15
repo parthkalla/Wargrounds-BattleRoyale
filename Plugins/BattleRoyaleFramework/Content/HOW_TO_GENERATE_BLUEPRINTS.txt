@@ -1,0 +1,50 @@
+================================================================================
+  BattleRoyaleFramework PLUGIN Content — Blueprint Generator
+================================================================================
+
+Assets go in the PLUGIN, not /Game/:
+
+  Disk:   Plugins/BattleRoyaleFramework/Content/...
+  Editor: /BattleRoyaleFramework/...
+
+--------------------------------------------------------------------------------
+FOLDER LAYOUT (after script)
+--------------------------------------------------------------------------------
+Plugins/BattleRoyaleFramework/Content/
+  Blueprints/
+    Game/         BP_BR_GameMode, GameState, PlayerController, PlayerState, HUD
+    Character/    BP_BR_Character
+    Actors/       Aeroplane, LootPickup, LootSpawnZone, VehicleSpawner
+    Vehicles/     Base, Tank, Helicopter, FighterJet
+    UI/           (put WBP widgets here later)
+  Data/
+    MatchRules/   Classic Solo/Trio/Squad, Powers, WarGrounds
+    Weapons/      AR, SMG, Pistol, Sniper
+    Loot/         loot item DAs
+    Powers/       Dash, ShieldBurst, HealAura
+    Animations/   character anims DA
+    Zones/        (import CSV DataTables here)
+  Maps/           (BR map / levels for the plugin)
+  Editor/
+    Generate_BR_Blueprints.py
+
+--------------------------------------------------------------------------------
+HOW TO RUN
+--------------------------------------------------------------------------------
+1. Unreal Editor 5.7 open Wargrounds
+2. Enable plugins: Python Editor Script Plugin + Editor Scripting Utilities
+3. Content Browser filters: enable "Show Plugin Content"
+4. Output Log:
+     py "D:/Wargrounds/Plugins/BattleRoyaleFramework/Content/Editor/Generate_BR_Blueprints.py"
+5. Browse to /BattleRoyaleFramework/Blueprints/...
+
+Re-run is safe — existing assets are skipped.
+
+--------------------------------------------------------------------------------
+AFTER GENERATE
+--------------------------------------------------------------------------------
+- BP_BR_GameMode → set MatchRules + DefaultPawn + PlayerController
+- Map World Settings → GameMode Override = BP_BR_GameMode
+- Place LootSpawnZone / VehicleSpawner BPs from plugin content
+
+================================================================================

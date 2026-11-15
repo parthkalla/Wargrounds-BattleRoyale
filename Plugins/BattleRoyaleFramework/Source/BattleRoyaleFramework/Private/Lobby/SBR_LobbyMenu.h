@@ -10,6 +10,7 @@ class SVerticalBox;
 class SWidgetSwitcher;
 class UTexture2D;
 class UBR_PartySubsystem;
+class UBR_PlayerInventorySubsystem;
 struct FSlateBrush;
 
 /** Eased 0..1 value that follows a bool, for hover / open / toggle animations. */
@@ -84,6 +85,7 @@ private:
 	void CancelSearch();
 	FText GetModeLine() const;
 	UBR_PartySubsystem* Party() const;
+	UBR_PlayerInventorySubsystem* Inventory() const;
 
 	TWeakObjectPtr<ABR_LobbyHUD> Owner;
 	TSharedPtr<SWidgetSwitcher> Tabs;

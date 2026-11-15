@@ -10,6 +10,7 @@
 #include "GameFramework/GameUserSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "Online/BR_PartySubsystem.h"
+#include "Online/BR_InventorySubsystem.h"
 #include "Shared/BR_Enums.h"
 #include "Styling/CoreStyle.h"
 #include "UI/BR_LobbyModeSubsystem.h"
@@ -190,6 +191,11 @@ void SBR_LobbyMenu::Construct(const FArguments& InArgs)
 UBR_PartySubsystem* SBR_LobbyMenu::Party() const
 {
 	return Owner.IsValid() ? UBR_PartySubsystem::Get(Owner.Get()) : nullptr;
+}
+
+UBR_PlayerInventorySubsystem* SBR_LobbyMenu::Inventory() const
+{
+	return Owner.IsValid() ? UBR_PlayerInventorySubsystem::Get(Owner.Get()) : nullptr;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1431,6 +1437,7 @@ TSharedRef<SWidget> SBR_LobbyMenu::MakeInventoryTab()
 {
 	using namespace BRLobbyUI;
 	const FString Items[] = { TEXT("RECON HELMET"), TEXT("IRON HARBOR VEST"), TEXT("WARGROUNDS PACK"), TEXT("TACTICAL GLOVES") };
+	const FString ItemIds[] = { TEXT("recon_helmet"), TEXT("iron_harbor_vest"), TEXT("wargrounds_pack"), TEXT("tactical_gloves") };
 	const FString Rarities[] = { TEXT("EPIC"), TEXT("LEGENDARY"), TEXT("RARE"), TEXT("COMMON") };
 	const FLinearColor RarityColors[] = { Gold, FLinearColor(0.9f, 0.25f, 1.f), Blue, Dim };
 	TSharedRef<SHorizontalBox> Cards = SNew(SHorizontalBox);
@@ -1466,14 +1473,18 @@ TSharedRef<SWidget> SBR_LobbyMenu::MakeInventoryTab()
 				]
 				+ SVerticalBox::Slot().AutoHeight()
 				[
-					Pill(FText::FromString(TEXT("EQUIP")), [this, i]() { return SelectedInventoryItem == i; }, [this, i, ItemName = Items[i]]()
+					Pill(FText::FromString(TEXT("EQUIP")), [this, i, ItemId = ItemIds[i]]() { const UBR_PlayerInventorySubsystem* I = Inventory(); return I && I->GetEquippedItemId() == ItemId; }, [this, i, ItemId = ItemIds[i], ItemName = Items[i]]()
 					{
-						SelectedInventoryItem = i;
-						if (ABR_LobbyScene* Scene = Owner.IsValid() ? Owner->GetScene() : nullptr)
+						if (UBR_PlayerInventorySubsystem* I = Inventory(); I && I->EquipItem(ItemId))
 						{
-							Scene->SetPlayerSkin(i);
+							SelectedInventoryItem = i;
+							if (ABR_LobbyScene* Scene = Owner.IsValid() ? Owner->GetScene() : nullptr) Scene->SetPlayerSkin(i);
+							ShowToast(FString::Printf(TEXT("%s  EQUIPPED"), *ItemName));
 						}
-						ShowToast(FString::Printf(TEXT("%s  EQUIPPED"), *ItemName));
+						else
+						{
+							ShowToast(TEXT("ITEM NOT OWNED"));
+						}
 					}, 150.f, 42.f, 13)
 				]
 			]
@@ -1503,8 +1514,8 @@ TSharedRef<SWidget> SBR_LobbyMenu::MakeInventoryTab()
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Top).Padding(0.f, 170.f, 32.f, 0.f)
 		[
 			SNew(SVerticalBox)
-			+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text_Lambda([this]() { return FText::FromString(FString::Printf(TEXT("BP  %d"), BattlePointsBalance)); }).Font(Font("Bold", 18, 100)).ColorAndOpacity(BRLobbyUI::Gold)]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[SNew(STextBlock).Text_Lambda([this]() { return FText::FromString(FString::Printf(TEXT("GOLD  %d"), GoldBalance)); }).Font(Font("Bold", 15, 100)).ColorAndOpacity(BRLobbyUI::Blue)]
+			+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text_Lambda([this]() { const UBR_PlayerInventorySubsystem* I = Inventory(); return FText::FromString(FString::Printf(TEXT("BP  %d"), I ? I->GetBattlePoints() : BattlePointsBalance)); }).Font(Font("Bold", 18, 100)).ColorAndOpacity(BRLobbyUI::Gold)]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 8.f, 0.f, 0.f)[SNew(STextBlock).Text_Lambda([this]() { const UBR_PlayerInventorySubsystem* I = Inventory(); return FText::FromString(FString::Printf(TEXT("GOLD  %d"), I ? I->GetGold() : GoldBalance)); }).Font(Font("Bold", 15, 100)).ColorAndOpacity(BRLobbyUI::Blue)]
 		];
 }
 
@@ -1512,7 +1523,8 @@ TSharedRef<SWidget> SBR_LobbyMenu::MakeShopTab()
 {
 	using namespace BRLobbyUI;
 	const FString Offers[] = { TEXT("STARTER CRATE"), TEXT("HARBOR OPERATOR"), TEXT("WEAPON FINISH") };
-	const int32 Prices[] = { 300, 800, 1200 };
+	const int32 Prices[] = { 300, 600, 900 };
+	const FString ItemIds[] = { TEXT("starter_crate"), TEXT("iron_harbor_crate"), TEXT("season_one_crate") };
 	TSharedRef<SHorizontalBox> Cards = SNew(SHorizontalBox);
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Offers); ++i)
 	{
@@ -1524,10 +1536,11 @@ TSharedRef<SWidget> SBR_LobbyMenu::MakeShopTab()
 				+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(220.f)[SNew(SBorder).BorderImage(Round(10.f)).BorderBackgroundColor(FLinearColor(0.08f, 0.1f, 0.15f, 1.f)).HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("OFFER %02d"), i + 1))).Font(Font("Bold", 28, 120)).ColorAndOpacity(i == 1 ? Gold : Blue)]]]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)[SNew(STextBlock).Text(FText::FromString(Offers[i])).Font(Font("Bold", 18, 80)).ColorAndOpacity(FLinearColor::White)]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 14.f)[SNew(STextBlock).Text(FText::FromString(FString::Printf(TEXT("%d GOLD - LIMITED OFFER"), Prices[i]))).Font(Font("Bold", 11, 150)).ColorAndOpacity(Gold)]
-				+ SVerticalBox::Slot().AutoHeight()[Pill(FText::FromString(TEXT("PURCHASE")), [this, Price = Prices[i]]() { return GoldBalance >= Price; }, [this, Price = Prices[i], Offer = Offers[i]]()
+				+ SVerticalBox::Slot().AutoHeight()[Pill(FText::FromString(TEXT("PURCHASE")), [this, Price = Prices[i]]() { const UBR_PlayerInventorySubsystem* I = Inventory(); return I && I->GetGold() >= Price; }, [this, ItemId = ItemIds[i], Offer = Offers[i]]()
 				{
-					if (GoldBalance >= Price) { GoldBalance -= Price; ShowToast(FString::Printf(TEXT("PURCHASED  %s"), *Offer)); }
-					else { ShowToast(TEXT("NOT ENOUGH GOLD")); }
+					UBR_PlayerInventorySubsystem* I = Inventory();
+					if (I && I->PurchaseLocalItem(ItemId)) ShowToast(FString::Printf(TEXT("PURCHASED  %s"), *Offer));
+					else ShowToast(TEXT("NOT ENOUGH GOLD OR ALREADY OWNED"));
 				}, 180.f, 44.f, 13)]
 			]
 		];
@@ -1541,6 +1554,7 @@ TSharedRef<SWidget> SBR_LobbyMenu::MakeCratesTab()
 {
 	using namespace BRLobbyUI;
 	const FString Crates[] = { TEXT("IRON HARBOR CRATE"), TEXT("TACTICAL CRATE"), TEXT("SEASON 1 CRATE") };
+	const FString CrateIds[] = { TEXT("iron_harbor_crate"), TEXT("starter_crate"), TEXT("season_one_crate") };
 	TSharedRef<SHorizontalBox> Cards = SNew(SHorizontalBox);
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Crates); ++i)
 	{
@@ -1552,16 +1566,18 @@ TSharedRef<SWidget> SBR_LobbyMenu::MakeCratesTab()
 				+ SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(220.f)[SNew(SBorder).BorderImage(Round(10.f)).BorderBackgroundColor(FLinearColor(0.1f, 0.07f, 0.04f, 1.f)).HAlign(HAlign_Center).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("CRATE"))).Font(Font("Bold", 32, 180)).ColorAndOpacity(Gold)]]]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 6.f)[SNew(STextBlock).Text(FText::FromString(Crates[i])).Font(Font("Bold", 17, 80)).ColorAndOpacity(FLinearColor::White)]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 0.f, 14.f)[SNew(STextBlock).Text(FText::FromString(TEXT("3 RANDOM REWARDS - RARE DROP CHANCE"))).Font(Font("Bold", 10, 120)).ColorAndOpacity(Dim)]
-				+ SVerticalBox::Slot().AutoHeight()[Pill(FText::FromString(TEXT("OPEN CRATE")), [this]() { return CratesOwned > 0; }, [this, Offer = Crates[i]]()
+				+ SVerticalBox::Slot().AutoHeight()[Pill(FText::FromString(TEXT("OPEN CRATE")), [this]() { const UBR_PlayerInventorySubsystem* I = Inventory(); return I && I->GetCrates() > 0; }, [this, CrateId = CrateIds[i], Offer = Crates[i]]()
 				{
-					if (CratesOwned > 0) { --CratesOwned; ShowToast(FString::Printf(TEXT("%s OPENED - REWARDS ADDED"), *Offer)); }
-					else { ShowToast(TEXT("NO CRATES AVAILABLE")); }
+					UBR_PlayerInventorySubsystem* I = Inventory();
+					const FString Reward = I ? I->OpenLocalCrate(CrateId) : FString();
+					if (!Reward.IsEmpty()) ShowToast(FString::Printf(TEXT("%s OPENED - %s UNLOCKED"), *Offer, *Reward));
+					else ShowToast(TEXT("NO CRATES AVAILABLE"));
 				}, 180.f, 44.f, 13)]
 			]
 		];
 	}
 	return SNew(SOverlay)
-		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(30.f, 165.f, 0.f, 0.f)[SNew(SVerticalBox)+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("CRATES"))).Font(Font("Bold", 30, 280)).ColorAndOpacity(FLinearColor::White)]+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[SNew(STextBlock).Text_Lambda([this]() { return FText::FromString(FString::Printf(TEXT("YOUR CRATES  %d  -  OPEN TO REVEAL REWARDS"), CratesOwned)); }).Font(Font("Bold", 12, 220)).ColorAndOpacity(Gold)]]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(30.f, 165.f, 0.f, 0.f)[SNew(SVerticalBox)+ SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("CRATES"))).Font(Font("Bold", 30, 280)).ColorAndOpacity(FLinearColor::White)]+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)[SNew(STextBlock).Text_Lambda([this]() { const UBR_PlayerInventorySubsystem* I = Inventory(); return FText::FromString(FString::Printf(TEXT("YOUR CRATES  %d  -  OPEN TO REVEAL REWARDS"), I ? I->GetCrates() : CratesOwned)); }).Font(Font("Bold", 12, 220)).ColorAndOpacity(Gold)]]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.f, 70.f, 0.f, 0.f)[SNew(SBorder).BorderImage(Round(16.f)).BorderBackgroundColor(FLinearColor(0.02f, 0.025f, 0.04f, 0.84f)).Padding(22.f)[Cards]];
 }
 
